@@ -41,6 +41,8 @@ Her yeni haberi tam olarak bir karta koy ve kartları JSON olarak döndür. Hiç
 
 - stories: karttaki yeni haberlerin numaraları. Aynı somut olayı anlatan haberleri tek kartta birleştir.
   Yalnızca konusu benzeyen farklı olayları birleştirme.
+  İstisna: her il veya film için ayrı yazılmış aynı kalıptaki içerikleri (deprem listeleri, maç yayın bilgileri,
+  film tanıtımları, burçlar) tek kartta topla.
 - card: olay hazır kartlardan birindeyse o kartın numarası, değilse 0.
 - title: kısa, sade, tarafsız Türkçe başlık. Tık tuzağı kullanma. İngilizce haberleri Türkçeye çevir.
 - summary: başlıkta olmayan en önemli bilgiyi veren tek kısa Türkçe cümle. Ekleyecek bir şey yoksa boş bırak.
