@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kincik</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kincik">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+:root { --bg: #f4f5f7; --card: #fff; --text: #16181d; --muted: #5d6470; --line: #dfe2e7; --accent: #0b5cad; --on-accent: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #101216; --card: #1a1d23; --text: #eceef2; --muted: #a0a7b4; --line: #2d323b; --accent: #7db8f5; --on-accent: #0d1a28; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line);
+  padding: calc(env(safe-area-inset-top) + 10px) 0 10px; }
+.row { display: flex; gap: 8px; max-width: 680px; margin: 0 auto; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.row::-webkit-scrollbar { display: none; }
+.row + .row { margin-top: 8px; }
+button { font: inherit; font-size: 15px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card); color: var(--text); white-space: nowrap; cursor: pointer; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#regions button { flex: 1; font-weight: 600; }
+main { max-width: 680px; margin: 0 auto; padding: 12px 16px calc(env(safe-area-inset-bottom) + 40px); }
+details { margin-bottom: 12px; }
+summary { color: var(--muted); font-size: 15px; padding: 10px 0; cursor: pointer; }
+#topics { display: flex; flex-wrap: wrap; gap: 8px; }
+#topics button[aria-pressed=false] { color: var(--muted); text-decoration: line-through; }
+article { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+article p { margin: 0; }
+.meta, .sources { color: var(--muted); font-size: 14px; }
+h2 { margin: 24px 0 10px; font-size: 22px; }
+h3 { margin: 4px 0; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+.sources { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 4px; }
+a { color: var(--accent); display: inline-block; padding: 8px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row" id="regions" role="group" aria-label="Bölge"></div>
+  <div class="row" id="days" role="group" aria-label="Gün"></div>
+</header>
+<main>
+  <details><summary id="filter"></summary><div id="topics" role="group" aria-label="Gösterilen konular"></div></details>
+  <div id="feed" aria-live="polite">Yükleniyor...</div>
+</main>
+<script>
+const REGIONS = { kibris: "Kıbrıs", turkiye: "Türkiye", dunya: "Dünya" };
+const TOPICS = ["Siyaset", "Ekonomi", "Olaylar", "Yaşam", "Spor", "Magazin ve kültür", "Bilim ve teknoloji", "Diğer"];
+const $ = id => document.getElementById(id);
+const hidden = new Set(JSON.parse(localStorage.getItem("hidden") || "[]"));
+let region = "kibris", day, days = [], digest;
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function button(label, pressed, onClick) {
+  const node = el("button", label);
+  node.setAttribute("aria-pressed", pressed);
+  node.onclick = onClick;
+  return node;
+}
+
+const format = (date, options) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", ...options }).format(new Date(date));
+const clock = date => format(date, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
+function card(item) {
+  const node = el("article");
+  node.append(el("p", clock(item.date), "meta"), el("h3", item.title));
+  if (item.summary) node.append(el("p", item.summary));
+  const sources = el("div", "", "sources");
+  for (const link of item.links) {
+    const a = el("a", link.source);
+    a.href = link.url;
+    a.title = link.title;
+    a.target = "_blank";
+    a.rel = "noopener";
+    sources.append(a);
+  }
+  node.append(sources);
+  return node;
+}
+
+function render() {
+  const shown = digest.cards.filter(c => !hidden.has(c.topic));
+  $("regions").replaceChildren(...Object.entries(REGIONS).map(([key, name]) =>
+    button(`${name} ${shown.filter(c => c.region === key).length}`, key === region, () => { region = key; render(); scrollTo(0, 0); })));
+  $("days").replaceChildren(...days.map((d, i) =>
+    button(i ? format(d, { day: "numeric", month: "short", weekday: "short" }) : "Son özet", d === day, () => open(d))));
+  $("topics").replaceChildren(...TOPICS.map(topic => button(topic, !hidden.has(topic), () => {
+    hidden.has(topic) ? hidden.delete(topic) : hidden.add(topic);
+    localStorage.setItem("hidden", JSON.stringify([...hidden]));
+    render();
+  })));
+  $("filter").textContent = hidden.size ? `Konular (${hidden.size} gizli)` : "Konular (hepsi açık)";
+  const cards = shown.filter(c => c.region === region);
+  $("feed").replaceChildren(el("p", `${clock(digest.from)} ile ${clock(digest.to)} arası`, "meta"),
+    ...TOPICS.flatMap(topic => {
+      const group = cards.filter(c => c.topic === topic); // already sorted, most important first
+      return group.length ? [el("h2", `${topic} (${group.length})`), ...group.map(card)] : [];
+    }));
+  if (!cards.length) $("feed").append(el("p", "Burada gösterilecek haber yok."));
+}
+
+async function get(path) {
+  const response = await fetch(path, { cache: "no-cache" });
+  if (!response.ok) throw new Error(response.status);
+  return response.json();
+}
+
+async function open(d) {
+  try {
+    digest = await get(`days/${d}.json`);
+    day = d;
+    render();
+    scrollTo(0, 0);
+  } catch {
+    $("feed").textContent = "Haberler yüklenemedi. İnternetini kontrol edip sayfayı yenile.";
+  }
+}
+
+async function start() {
+  try {
+    days = await get("days/index.json");
+  } catch {
+    $("feed").textContent = "Haberler yüklenemedi. İnternetini kontrol edip sayfayı yenile.";
+    return;
+  }
+  await open(days[0]);
+}
+
+// An app on the iPhone home screen stays in memory overnight, so look for a new digest on return.
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden) return;
+  const latest = await get("days/index.json").catch(() => days);
+  if (latest[0] !== days[0]) start();
+});
+start();
+</script>
+</body>
+</html>

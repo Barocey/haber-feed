@@ -3,17 +3,26 @@ on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["site/**"]
 permissions:
   contents: write
+  pages: write
+  id-token: write
 concurrency: collect
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 120
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - name: Load saved news
         run: |
+          set -o pipefail
           mkdir -p data
           # Exit code 2 means the branch does not exist yet. Any other failure must stop
           # the run, or the push below would replace 7 days of news with one hour.
@@ -26,10 +35,11 @@ jobs:
           fi
       - run: python3 test_collect.py && python3 test_digest.py
       - run: python3 collect.py
-      - name: Summarise with Gemini
+      - name: Make the morning digest
+        id: digest
         # News must be saved even if this step breaks.
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 45
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python3 -u digest.py
@@ -43,3 +53,23 @@ jobs:
           git add .
           git commit -qm "News $(date -u +%FT%H:%MZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data
+      - name: Build the page
+        if: steps.digest.outputs.new || github.event_name != 'schedule'
+        run: cp -r data/days site/days
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.digest.outputs.new || github.event_name != 'schedule'
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+        id: pages
+        if: steps.digest.outputs.new || github.event_name != 'schedule'
+      - name: Send the morning message
+        if: steps.digest.outputs.new
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SITE_URL: ${{ steps.pages.outputs.page_url }}
+        run: python3 -u notify.py
+      - name: Report a failed digest
+        if: steps.digest.outcome == 'failure'
+        run: exit 1

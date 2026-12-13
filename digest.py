@@ -1,7 +1,7 @@
-"""Groups new stories into cards with a Turkish summary, using Gemini's free tier.
+"""Once a morning, turns the stories since the last digest into cards without duplicates.
 
-Stories Gemini has not handled (limit reached, outage) simply stay without a card,
-so readers of cards.json must also show the stories in news.json that no card links to.
+Each digest is data/days/<date>.json. Gemini's free tier does the grouping. Stories it could
+not handle (limit reached, outage) become plain cards, so nothing is lost.
 """
 import json
 import os
@@ -10,19 +10,19 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from collect import NEWS, ROOT, STATUS, load, save
+from collect import KEEP, NEWS, ROOT, STATUS, load, save
 
-CARDS = ROOT / "data/cards.json"
+DAYS = ROOT / "data/days"
+TZ = ZoneInfo("Europe/Istanbul")
+START_HOUR = 6  # the first hourly run after this makes the digest, in time for 07:00
 # Each model has its own free daily limit, so the next one is tried when one is used up.
 MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
-# shortcut: 3 batches every 3 hours is at most 24 requests a day, raise if stories pile up.
-EVERY = timedelta(hours=2, minutes=50)
 BATCH = 150
-BATCHES = 3
+# shortcut: 12 batches is 1800 stories a day, raise if the log shows more plain cards than that allows.
+BATCHES = 12
 
 REGIONS = ["kibris", "turkiye", "dunya"]
-TOPICS = ["Siyaset", "Ekonomi", "Adli olay", "Toplum", "Sağlık", "Eğitim", "Spor",
-          "Kültür ve magazin", "Bilim ve teknoloji", "Köşe yazısı", "Diğer"]
+TOPICS = ["Siyaset", "Ekonomi", "Olaylar", "Yaşam", "Spor", "Magazin ve kültür", "Bilim ve teknoloji", "Diğer"]
 SCHEMA = {"type": "ARRAY", "items": {
     "type": "OBJECT",
     "properties": {
@@ -36,19 +36,20 @@ SCHEMA = {"type": "ARRAY", "items": {
     },
     "required": ["stories", "card", "title", "summary", "region", "topic", "importance"],
 }}
-PROMPT = """Kıbrıslı bir okur için haber editörüsün. Aşağıda yeni haberler ve son iki günün mevcut kartları var.
-Her yeni haberi tam olarak bir karta koy ve kartları JSON olarak döndür.
+PROMPT = """Kıbrıslı bir okur için haber editörüsün. Aşağıda yeni haberler ve bugün hazırlanmış kartlar var.
+Her yeni haberi tam olarak bir karta koy ve kartları JSON olarak döndür. Hiçbir haberi atlama.
 
 - stories: karttaki yeni haberlerin numaraları. Aynı somut olayı anlatan haberleri tek kartta birleştir.
   Yalnızca konusu benzeyen farklı olayları birleştirme.
-- card: olay mevcut kartlardan birindeyse o kartın numarası, değilse 0. Mevcut kartta title ve summary alanlarına
-  eski bilgiyle yeni gelişmeyi birleştiren güncel hâlini yaz.
+- card: olay hazır kartlardan birindeyse o kartın numarası, değilse 0.
 - title: kısa, sade, tarafsız Türkçe başlık. Tık tuzağı kullanma. İngilizce haberleri Türkçeye çevir.
-- summary: 1-2 cümle Türkçe özet. Yalnızca verilen metindeki bilgiyi kullan, hiçbir şey ekleme veya tahmin etme.
-  "Bugün", "dün", "yarın" yerine haberin tarihine göre gün ve ay yaz (örneğin 13 Aralık), çünkü özet günler sonra da okunur.
-  Metin başlıktan fazlasını söylemiyorsa boş bırak. Kaynaklar çelişiyorsa bunu belirt.
+- summary: başlıkta olmayan en önemli bilgiyi veren tek kısa Türkçe cümle. Ekleyecek bir şey yoksa boş bırak.
+  Yalnızca verilen metindeki bilgiyi kullan, hiçbir şey ekleme veya tahmin etme. Kaynaklar çelişiyorsa bunu belirt.
+  "Bugün", "dün", "yarın" yerine haberin tarihine göre gün ve ay yaz (örneğin 13 Aralık).
 - region: haberin konusu nerede geçiyorsa. kibris adanın kuzeyini ve güneyini kapsar; Türkiye'yi doğrudan
   ilgilendirenler turkiye, kalanlar dunya. Haberi yayımlayan sitenin ülkesi önemli değil.
+- topic: Olaylar kaza, suç, yangın ve afettir. Yaşam sağlık, eğitim, hava durumu ve toplumdur.
+  Köşe yazıları ve ilanlar Diğer'dir.
 - importance: 5 herkesin bilmesi gereken olay, 4 önemli, 3 sıradan haber, 2 küçük haber, 1 ilan, eczane listesi,
   burç, tık tuzağı gibi haber olmayan içerik.
 
@@ -79,74 +80,99 @@ def ask(prompt):
     raise RuntimeError(" | ".join(errors))
 
 
-def build_prompt(batch, recent):
-    lines = [PROMPT, "", "MEVCUT KARTLAR"]
-    lines += [f"{card['id']}. {card['title']} -- {card['summary']}" for card in recent]
+def build_prompt(batch, cards):
+    lines = [PROMPT, "", "HAZIR KARTLAR"]
+    lines += [f"{n}. {card['title']}" for n, card in enumerate(cards, 1)]
     lines += ["", "YENİ HABERLER"]
     for n, story in enumerate(batch, 1):
-        date = datetime.fromisoformat(story["date"]).astimezone(ZoneInfo("Asia/Nicosia"))
+        date = datetime.fromisoformat(story["date"]).astimezone(TZ)
         lines.append(f"{n}. [{story['source']}, {date:%d.%m.%Y %H:%M}] {story['title']} -- {story['summary'][:300]}")
     return "\n".join(lines)
 
 
+def make_card(stories, **fields):
+    return {**fields, "date": max(s["date"] for s in stories),
+            "links": [{"url": s["link"], "source": s["source"], "title": s["title"]} for s in stories]}
+
+
 def apply(answer, batch, cards):
     """Add Gemini's cards to ours. Ignore story numbers it made up or used twice."""
-    by_id = {card["id"]: card for card in cards}
     free = dict(enumerate(batch, 1))
+    ready = len(cards)  # card numbers in the answer refer to the list Gemini was shown
     for new in answer:
-        links = [free.pop(n)["link"] for n in new["stories"] if n in free]
-        if not links or not new["title"].strip():
+        stories = [free.pop(n) for n in new["stories"] if n in free]
+        if not stories:
             continue
-        importance = min(5, max(1, new["importance"]))
-        card = by_id.get(new["card"])
-        if card:
-            card["links"] += links
-            card["title"] = new["title"].strip()
-            card["summary"] = new["summary"].strip() or card["summary"]
-            card["importance"] = max(card["importance"], importance)
-            continue
-        card = {"id": max(by_id, default=0) + 1, "title": new["title"].strip(), "summary": new["summary"].strip(),
-                "region": new["region"], "topic": new["topic"], "importance": importance, "links": links}
-        by_id[card["id"]] = card
-        cards.append(card)
+        card = make_card(stories, title=new["title"].strip() or stories[0]["title"], summary=new["summary"].strip(),
+                         region=new["region"], topic=new["topic"], importance=min(5, max(1, new["importance"])))
+        if 1 <= new["card"] <= ready:
+            old = cards[new["card"] - 1]
+            old["links"] += card["links"]
+            old["importance"] = max(old["importance"], card["importance"])
+            old["date"] = max(old["date"], card["date"])
+        else:
+            cards.append(card)
 
 
-def drop_expired(cards, stories):
-    """Forget links that left news.json, and cards with no links left."""
-    for card in cards:
-        card["links"] = [link for link in card["links"] if link in stories]
-    return [card for card in cards if card["links"]]
+def plain_card(story):
+    return make_card([story], title=story["title"], summary="", region=story["region"], topic="Diğer", importance=2)
+
+
+def load_days():
+    return {path.stem: load(path, None) for path in sorted(DAYS.glob("20*.json"))}
+
+
+def due(now, days):
+    local = now.astimezone(TZ)
+    return local.hour >= START_HOUR and f"{local:%Y-%m-%d}" not in days
+
+
+def make_digest(now, stories, days, status):
+    start = datetime.fromisoformat(max(d["to"] for d in days.values())) if days else now - timedelta(days=1)
+    used = {link["url"] for day in days.values() for card in day["cards"] for link in card["links"]}
+    # Sites sometimes publish a story hours after the time they stamp on it.
+    oldest = (start - timedelta(hours=6)).isoformat(timespec="seconds")
+    waiting = [s for s in stories if s["link"] not in used and s["date"] >= oldest]  # newest first
+    print(f"{len(waiting)} stories since {start}")
+    cards = []
+    entry = status.setdefault("Gemini", {"last_ok": None})
+    entry["error"] = None
+    try:
+        for i in range(0, min(len(waiting), BATCH * BATCHES), BATCH):
+            batch = waiting[i:i + BATCH]
+            apply(ask(build_prompt(batch, cards)), batch, cards)
+        entry["last_ok"] = now.isoformat(timespec="seconds")
+    except (RuntimeError, KeyError, TypeError, AttributeError) as error:
+        entry["error"] = f"{type(error).__name__}: {error}"
+        print(entry["error"])
+    used = {link["url"] for card in cards for link in card["links"]}
+    left = [s for s in waiting if s["link"] not in used]
+    cards += [plain_card(s) for s in left]
+    cards.sort(key=lambda c: (c["importance"], len({link["source"] for link in c["links"]}), c["date"]), reverse=True)
+    print(f"{len(cards)} cards, {len(left)} of them plain")
+    return {"from": start.isoformat(timespec="seconds"), "to": now.isoformat(timespec="seconds"), "cards": cards}
 
 
 def main():
     now = datetime.now(timezone.utc)
-    saved = load(CARDS, {"updated": None, "cards": []})
-    if saved["updated"] and now - datetime.fromisoformat(saved["updated"]) < EVERY:
-        print("Cards are fresh, nothing to do")
+    days = load_days()
+    if not due(now, days):
+        print("No digest due")
         return
-    stories = {s["link"]: s for s in load(NEWS, [])}
-    cards = drop_expired(saved["cards"], stories)
     status = load(STATUS, {})
-    entry = status.setdefault("Gemini", {"last_ok": None})
-    entry["error"] = None
-    two_days_ago = (now - timedelta(days=2)).isoformat()
-    try:
-        for _ in range(BATCHES):
-            done = {link for card in cards for link in card["links"]}
-            batch = [s for link, s in stories.items() if link not in done][:BATCH]  # newest first
-            if not batch:
-                break
-            recent = [c for c in cards if max(stories[link]["date"] for link in c["links"]) >= two_days_ago]
-            apply(ask(build_prompt(batch, recent)), batch, cards)
-        entry["last_ok"] = now.isoformat(timespec="seconds")
-    except (RuntimeError, KeyError, TypeError, AttributeError) as error:
-        # Keep the cards made so far; the rest is tried again next time.
-        entry["error"] = f"{type(error).__name__}: {error}"
-        print(entry["error"])
-    save(CARDS, {"updated": now.isoformat(timespec="seconds"), "cards": cards})
+    today = f"{now.astimezone(TZ):%Y-%m-%d}"
+    DAYS.mkdir(parents=True, exist_ok=True)
+    days[today] = make_digest(now, load(NEWS, []), days, status)
+    save(DAYS / f"{today}.json", days[today])
+    oldest = f"{now.astimezone(TZ) - KEEP:%Y-%m-%d}"
+    for day in [d for d in days if d <= oldest]:
+        (DAYS / f"{day}.json").unlink()
+        del days[day]
+    save(DAYS / "index.json", sorted(days, reverse=True))
     save(STATUS, status)
-    waiting = len(stories) - len({link for card in cards for link in card["links"]})
-    print(f"{len(cards)} cards, {waiting} stories without a card")
+    if "GITHUB_OUTPUT" in os.environ:
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            output.write("new=true\n")
 
 
 if __name__ == "__main__":
