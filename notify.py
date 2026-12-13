@@ -22,7 +22,8 @@ SHORT = {"type": "ARRAY", "items": {
 }}
 PROMPT = """Aşağıdaki haberler {today} sabahı telefona gelen kısa bir mesajda okunacak. Her haber için JSON döndür:
 - number: haberin numarası.
-- headline: en fazla 6 kelimelik, sade ve tarafsız Türkçe başlık. Özel adların yazımını koru.
+- headline: en fazla 6 kelimelik, sade ve tarafsız Türkçe başlık. Ne olduğu tek başına anlaşılsın: "Kurumdan uyarı"
+  değil, "Fırtına uyarısı". Özel adların yazımını koru.
 - line: en fazla 18 kelimelik, başlığı tekrarlamayan tek Türkçe cümle.
 Yalnızca verilen bilgiyi kullan, hiçbir şey ekleme. Rakamları ve belirsizlikleri ("bekleniyor", "iddia edildi") koru.
 {today} için "bugün", bir gün öncesi için "dün", bir gün sonrası için "yarın" yaz; diğer tarihleri olduğu gibi bırak.
