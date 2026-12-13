@@ -1,0 +1,39 @@
+name: Collect news
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: collect
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load saved news
+        run: |
+          mkdir -p data
+          # Exit code 2 means the branch does not exist yet. Any other failure must stop
+          # the run, or the push below would replace 7 days of news with one hour.
+          code=0; git ls-remote --exit-code origin refs/heads/data || code=$?
+          if [ "$code" = 0 ]; then
+            git fetch --depth 1 origin data
+            git show FETCH_HEAD:news.json > data/news.json
+            git show FETCH_HEAD:status.json > data/status.json
+          elif [ "$code" != 2 ]; then
+            exit "$code"
+          fi
+      - run: python3 test_collect.py
+      - run: python3 collect.py
+      - name: Save news
+        run: |
+          # One commit, replaced every hour, so the repository does not grow.
+          cd data
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news.json status.json
+          git commit -qm "News $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data
