@@ -73,6 +73,8 @@ dialog.film[open] { display: flex; flex-direction: column; }
 #film[data-scene=done] .new { transform: none; transition: transform .5s .3s cubic-bezier(.3, 1.6, .6, 1); }
 #finger { transition: transform .5s; }
 #film[data-scene=done] #finger { opacity: 0; }
+#finger .dot { transition: transform .5s; }
+#film[data-scene=confirm] .dot { transform: scale(2.2); fill-opacity: .18; stroke: none; } /* a halo, so the small button stays readable */
 #finger .ring { animation: ring 1.4s ease-out infinite; }
 @keyframes ring { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #film * { transition: none !important; animation: none !important; } }
@@ -138,7 +140,7 @@ dialog.film[open] { display: flex; flex-direction: column; }
             <rect x="16" y="178" width="208" height="38" rx="12" fill="#fff"/><text x="26" y="200.5" fill="#000">Web Uygulaması Olarak Aç</text><rect x="186" y="188" width="30" height="18" rx="9" fill="#34c759"/><circle cx="207" cy="197" r="7.5" fill="#fff"/></g>
         </g>
       </g>
-      <g id="finger"><circle class="ring" r="15" fill="none" stroke="#0a7aff" stroke-width="3"/><circle r="11" fill="#0a7aff" fill-opacity=".45" stroke="#fff" stroke-width="2"/></g>
+      <g id="finger"><circle class="ring" r="15" fill="none" stroke="#0a7aff" stroke-width="3"/><circle class="dot" r="11" fill="#0a7aff" fill-opacity=".45" stroke="#fff" stroke-width="2"/></g>
     </svg>
     <ol class="sr" id="steps"></ol>
     <div id="controls">
@@ -273,7 +275,7 @@ const STEPS = [
     old: [["bar", 120, 446, "Alttaki Paylaş düğmesine bas"]],
   }[safari],
   ["list", 176, 322, "Listeden Ana Ekrana Ekle'ye bas"],
-  ["confirm", 218, 98, "Sağ üstteki Ekle'ye bas"],
+  ["confirm", 203, 85, "Sağ üstteki Ekle'ye bas"],
   ["done", 93, 190, "Hazır! Kincik artık ana ekranında"],
 ];
 let step = 0, timer;
