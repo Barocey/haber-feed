@@ -116,9 +116,10 @@ def main():
         entry["error"] = error
         if not error:
             entry["last_ok"] = now.isoformat(timespec="seconds")
-        fresh = len({i["link"] for i in items} - known)
-        print(f"{source['name']:16} {error or f'{len(items)} stories, {fresh} new'}")
     stories = merge(old, [item for items, _ in results for item in items], now)
+    for source, (items, error) in zip(sources, results):
+        fresh = sum(s["source"] == source["name"] and s["link"] not in known for s in stories)
+        print(f"{source['name']:16} {error or f'{len(items)} stories, {fresh} new'}")
     save(NEWS, stories)
     save(STATUS, status)
     print(f"Total: {len(stories)} stories in the last 7 days")
