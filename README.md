@@ -1,4 +1,4 @@
-# Haber Feed
+# Kincik
 
 **One news digest a day for Cyprus, Turkey and the world, in Turkish.**
 
@@ -6,7 +6,7 @@ Every hour a GitHub Action reads 15 news feeds. Once a morning Gemini's free tie
 
 It runs entirely on free services. There is no server.
 
-Page: https://barocey.github.io/haber-feed/
+Page: https://barocey.github.io/kincik/
 
 ## Make your own
 

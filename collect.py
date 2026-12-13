@@ -77,7 +77,7 @@ def parse_feed(raw, source, now):
 
 
 def fetch(source, now):
-    request = urllib.request.Request(source["url"], headers={"User-Agent": "HaberFeed/1.0 (personal RSS reader)"})
+    request = urllib.request.Request(source["url"], headers={"User-Agent": "Kincik/1.0 (personal RSS reader)"})
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             items = parse_feed(response.read(MAX_BYTES), source, now)

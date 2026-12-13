@@ -10,6 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Kincik">
+<link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <style>
@@ -41,6 +42,15 @@ h2 { margin: 24px 0 10px; font-size: 22px; }
 h3 { margin: 4px 0; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
 .sources { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 4px; }
 a { color: var(--accent); display: inline-block; padding: 8px 0; }
+#install { width: 100%; margin-bottom: 4px; font-weight: 600; color: var(--accent); }
+dialog { width: min(440px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 16px; padding: 20px; background: var(--card); color: var(--text); }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog h2 { margin: 0 0 8px; }
+dialog ol { padding-left: 24px; }
+dialog li { margin-bottom: 10px; }
+dialog button { width: 100%; margin-top: 8px; }
+dialog .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+[hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -49,9 +59,35 @@ a { color: var(--accent); display: inline-block; padding: 8px 0; }
   <div class="row" id="days" role="group" aria-label="Gün"></div>
 </header>
 <main>
+  <button id="install" hidden>Ana ekrana ekle</button>
   <details><summary id="filter"></summary><div id="topics" role="group" aria-label="Gösterilen konular"></div></details>
   <div id="feed" aria-live="polite">Yükleniyor...</div>
 </main>
+<dialog id="guide" aria-labelledby="guide-title">
+  <h2 id="guide-title">Kincik'i ana ekrana ekle</h2>
+  <div id="one-tap" hidden>
+    <p>Kincik telefonuna uygulama gibi eklenir.</p>
+    <button class="primary" id="add">Ekle</button>
+  </div>
+  <div id="iphone" hidden>
+    <ol>
+      <li>Adres çubuğunun yanındaki <b>•••</b> düğmesine bas, sonra <b>Paylaş</b>'ı seç. Paylaş düğmesi (yukarı oklu kare) zaten görünüyorsa doğrudan ona bas.</li>
+      <li>Listeyi aşağı kaydır ve <b>Ana Ekrana Ekle</b>'ye bas.</li>
+      <li>Sağ üstteki <b>Ekle</b>'ye bas.</li>
+    </ol>
+    <p class="meta">"Ana Ekrana Ekle" yoksa sayfa başka bir uygulamanın içinde açılmıştır. Linki kopyala ve Safari'de aç.</p>
+  </div>
+  <div id="android" hidden>
+    <ol>
+      <li>Sağ üstteki <b>⋮</b> menüsüne bas.</li>
+      <li><b>Ana ekrana ekle</b> veya <b>Uygulamayı yükle</b>'yi seç.</li>
+    </ol>
+    <p class="meta">Bu seçenek yoksa sayfa başka bir uygulamanın içinde açılmıştır. Linki kopyala ve Chrome'da aç.</p>
+  </div>
+  <p id="computer" hidden>Bu sayfayı telefonunda aç. Linki kopyalayıp kendine gönderebilirsin.</p>
+  <button id="copy">Linki kopyala</button>
+  <form method="dialog"><button>Kapat</button></form>
+</dialog>
 <script>
 const REGIONS = { kibris: "Kıbrıs", turkiye: "Türkiye", dunya: "Dünya" };
 const TOPICS = ["Siyaset", "Ekonomi", "Olaylar", "Yaşam", "Spor", "Magazin ve kültür", "Bilim ve teknoloji", "Diğer"];
@@ -148,6 +184,53 @@ document.addEventListener("visibilitychange", async () => {
   if (latest[0] !== days[0]) start();
 });
 start();
+
+// Android browsers can add the app with one tap. Apple gives websites no such button, so iPhones get the steps.
+// The link to share is this page with #ekle at the end: it opens the guide by itself.
+const android = /Android/.test(navigator.userAgent);
+// iPads introduce themselves as a Mac, but Macs have no touch screen.
+const iphone = !android && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+let offer;
+
+function showWay() {
+  $("one-tap").hidden = !offer;
+  $("iphone").hidden = !iphone;
+  $("android").hidden = !android || Boolean(offer);
+  $("computer").hidden = iphone || android || Boolean(offer);
+}
+
+addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  offer = event;
+  showWay();
+});
+addEventListener("appinstalled", () => {
+  $("guide").close();
+  $("install").hidden = true;
+});
+$("install").onclick = () => $("guide").showModal();
+$("add").onclick = async () => {
+  offer.prompt();
+  await offer.userChoice;
+  offer = undefined; // the browser allows each offer to be used once
+  $("guide").close();
+  showWay();
+};
+$("copy").onclick = async () => {
+  const link = `${location.origin}${location.pathname}#ekle`;
+  try {
+    await navigator.clipboard.writeText(link);
+    $("copy").textContent = "Kopyalandı";
+  } catch {
+    prompt("Linki buradan kopyala:", link);
+  }
+};
+showWay();
+if (!installed) {
+  $("install").hidden = false;
+  if (location.hash === "#ekle") $("guide").showModal();
+}
 </script>
 </body>
 </html>
