@@ -1,0 +1,17 @@
+[
+  {"name": "Yenidüzen", "region": "kibris", "url": "https://www.yeniduzen.com/rss"},
+  {"name": "Haber Kıbrıs", "region": "kibris", "url": "https://haberkibris.com/rss.php"},
+  {"name": "Gündem Kıbrıs", "region": "kibris", "url": "https://www.gundemkibris.com/rss"},
+  {"name": "Havadis", "region": "kibris", "url": "https://www.havadiskibris.com/feed/"},
+  {"name": "Özgür Gazete", "region": "kibris", "url": "https://www.ozgurgazetekibris.com/feed"},
+  {"name": "BRT", "region": "kibris", "url": "https://brtk.net/feed/"},
+  {"name": "Cyprus Mail", "region": "kibris", "url": "https://cyprus-mail.com/feed/"},
+  {"name": "AA", "region": "turkiye", "url": "https://www.aa.com.tr/tr/rss/default?cat=guncel"},
+  {"name": "TRT Haber", "region": "turkiye", "url": "https://www.trthaber.com/sondakika.rss"},
+  {"name": "NTV", "region": "turkiye", "url": "https://www.ntv.com.tr/gundem.rss"},
+  {"name": "Cumhuriyet", "region": "turkiye", "url": "https://www.cumhuriyet.com.tr/rss/son_dakika.xml"},
+  {"name": "Hürriyet", "region": "turkiye", "url": "https://www.hurriyet.com.tr/rss/gundem"},
+  {"name": "BBC Türkçe", "region": "dunya", "url": "https://feeds.bbci.co.uk/turkce/rss.xml"},
+  {"name": "DW Türkçe", "region": "dunya", "url": "https://rss.dw.com/rdf/rss-tur-all"},
+  {"name": "Euronews Türkçe", "region": "dunya", "url": "https://tr.euronews.com/rss"}
+]
