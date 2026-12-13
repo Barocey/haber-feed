@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 import digest
-from notify import message
+from notify import broken_note, message
 
 NOW = datetime(2026, 12, 13, 3, 20, tzinfo=timezone.utc)  # 06:20 in Istanbul
 
@@ -40,7 +40,8 @@ made = digest.make_digest(NOW, [story("a"), story("old"), story("b"), story("c")
 assert [urls(c) for c in made["cards"]] == [["a", "b"], ["c"]]
 assert status["Gemini"]["error"] == "RuntimeError: limit"
 
-text = message(made, {"AA": {"last_ok": None, "error": "x"}, "BRT": {"last_ok": NOW.isoformat(), "error": "x"}}, NOW)
+text = message(made, NOW)
 assert text.startswith("Günaydın! 13 Aralık Pazar") and "• T" in text and "Kıbrıs (1)\n• tc" in text
-assert text.endswith("çalışmayan kaynak: AA")
+assert broken_note({"AA": {"last_ok": None, "error": "x"}, "BRT": {"last_ok": NOW.isoformat(), "error": "x"}}, NOW).endswith("kaynak: AA")
+assert broken_note({"BRT": {"last_ok": NOW.isoformat(), "error": None}}, NOW) == ""
 print("ok")
