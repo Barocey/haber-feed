@@ -50,6 +50,33 @@ dialog ol { padding-left: 24px; }
 dialog li { margin-bottom: 10px; }
 dialog button { width: 100%; margin-top: 8px; }
 dialog .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+dialog.film { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; background: #000; color: #fff;
+  --muted: #a1a1a6; --card: #1c1c1e; --text: #fff; --line: #3a3a3c; text-align: center;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 12px); }
+dialog.film[open] { display: flex; flex-direction: column; }
+.film h2 { font-size: 15px; font-weight: 400; color: var(--muted); margin: 0; }
+.film #ends { display: flex; gap: 8px; margin-top: 8px; }
+.film #ends > * { flex: 1; }
+.film #ends button { margin: 0; }
+#iphone { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; }
+#caption { font-size: 22px; font-weight: 600; line-height: 1.25; min-height: 2.5em; margin: 8px 0; display: flex; align-items: center; }
+#film { flex: 1; min-height: 0; width: 100%; font: 10px -apple-system, system-ui, sans-serif; }
+#controls { display: flex; gap: 12px; align-items: center; margin: 8px 0 4px; }
+#controls button { width: 56px; margin: 0; font-size: 18px; }
+#count { min-width: 48px; color: var(--muted); font-size: 15px; }
+.sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+#film .scene { opacity: 0; transition: opacity .35s; }
+#film .sheet { transform: translateY(480px); transition: transform .45s ease-out; }
+#film[data-scene=home] .home, #film[data-scene=done] .home, #film[data-scene=menu] .menu,
+#film:not([data-scene=home], [data-scene=done]) .safari { opacity: 1; }
+#film[data-scene=share] .share, #film[data-scene=list] .list, #film[data-scene=confirm] .confirm { transform: none; }
+#film .new { transform: scale(0); transform-box: fill-box; transform-origin: center; }
+#film[data-scene=done] .new { transform: none; transition: transform .5s .3s cubic-bezier(.3, 1.6, .6, 1); }
+#finger { transition: transform .5s; }
+#film[data-scene=done] #finger { opacity: 0; }
+#finger .ring { animation: ring 1.4s ease-out infinite; }
+@keyframes ring { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #film * { transition: none !important; animation: none !important; } }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -70,12 +97,56 @@ dialog .primary { background: var(--accent); border-color: var(--accent); color:
     <button class="primary" id="add">Ekle</button>
   </div>
   <div id="iphone" hidden>
-    <ol>
-      <li>Adres çubuğunun yanındaki <b>•••</b> düğmesine bas, sonra <b>Paylaş</b>'ı seç. Paylaş düğmesi (yukarı oklu kare) zaten görünüyorsa doğrudan ona bas.</li>
-      <li>Listeyi aşağı kaydır ve <b>Ana Ekrana Ekle</b>'ye bas.</li>
-      <li>Sağ üstteki <b>Ekle</b>'ye bas.</li>
-    </ol>
-    <p class="meta">"Ana Ekrana Ekle" yoksa sayfa başka bir uygulamanın içinde açılmıştır. Linki kopyala ve Safari'de aç.</p>
+    <p id="caption" aria-hidden="true"></p>
+    <svg id="film" viewBox="0 0 240 480" aria-hidden="true">
+      <defs>
+        <clipPath id="round" clipPathUnits="objectBoundingBox"><rect width="1" height="1" rx=".23"/></clipPath>
+        <clipPath id="screen"><rect x="6" y="6" width="228" height="468" rx="30"/></clipPath>
+      </defs>
+      <rect x="2" y="2" width="236" height="476" rx="34" fill="#000" stroke="#6e6e73" stroke-width="3"/>
+      <g clip-path="url(#screen)">
+        <g class="scene home">
+          <rect width="240" height="480" fill="#1d2c4d"/><rect x="20" y="44" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="75" y="44" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="130" y="44" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="184" y="44" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="20" y="108" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="75" y="108" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="130" y="108" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="184" y="108" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="130" y="172" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="184" y="172" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="20" y="236" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="75" y="236" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="130" y="236" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/><rect x="184" y="236" width="36" height="36" rx="9" fill="#fff" fill-opacity=".16"/>
+          <rect x="20" y="172" width="36" height="36" rx="9" fill="#fff"/><circle cx="38" cy="190" r="14" fill="#1a8cff"/><path d="M47 181l-6 12-6-6z" fill="#ff3b30"/><path d="M29 199l6-12 6 6z" fill="#fff"/>
+          <text x="38" y="220" text-anchor="middle" font-size="9" fill="#fff">Safari</text>
+          <g class="new"><image href="icon.png" x="75" y="172" width="36" height="36" clip-path="url(#round)"/><text x="93" y="220" text-anchor="middle" font-size="9" fill="#fff">Kincik</text></g>
+        </g>
+        <g class="scene safari">
+          <rect width="240" height="480" fill="#f0f1f4"/>
+          <rect x="16" y="36" width="64" height="24" rx="7" fill="#0b5cad"/><rect x="88" y="36" width="64" height="24" rx="7" fill="#fff"/><rect x="160" y="36" width="64" height="24" rx="7" fill="#fff"/>
+          <text x="48" y="51.5" text-anchor="middle" font-size="9" font-weight="600" fill="#fff">Kıbrıs</text><text x="120" y="51.5" text-anchor="middle" font-size="9" fill="#000">Türkiye</text><text x="192" y="51.5" text-anchor="middle" font-size="9" fill="#000">Dünya</text>
+          <text x="16" y="88" font-size="13" font-weight="700" fill="#000">Siyaset</text><rect x="16" y="100" width="208" height="76" rx="8" fill="#fff"/><rect x="26" y="112" width="60" height="5" rx="2.5" fill="#c7c7cc"/><rect x="26" y="126" width="170" height="8" rx="4.0" fill="#c7c7cc"/><rect x="26" y="140" width="130" height="8" rx="4.0" fill="#c7c7cc"/><rect x="26" y="158" width="90" height="5" rx="2.5" fill="#c7c7cc"/><rect x="16" y="184" width="208" height="76" rx="8" fill="#fff"/><rect x="26" y="196" width="60" height="5" rx="2.5" fill="#c7c7cc"/><rect x="26" y="210" width="170" height="8" rx="4.0" fill="#c7c7cc"/><rect x="26" y="224" width="130" height="8" rx="4.0" fill="#c7c7cc"/><rect x="26" y="242" width="90" height="5" rx="2.5" fill="#c7c7cc"/><rect x="16" y="268" width="208" height="76" rx="8" fill="#fff"/><rect x="26" y="280" width="60" height="5" rx="2.5" fill="#c7c7cc"/><rect x="26" y="294" width="170" height="8" rx="4.0" fill="#c7c7cc"/><rect x="26" y="308" width="130" height="8" rx="4.0" fill="#c7c7cc"/><rect x="26" y="326" width="90" height="5" rx="2.5" fill="#c7c7cc"/><rect x="16" y="352" width="208" height="76" rx="8" fill="#fff"/><rect x="26" y="364" width="60" height="5" rx="2.5" fill="#c7c7cc"/><rect x="26" y="378" width="170" height="8" rx="4.0" fill="#c7c7cc"/><rect x="26" y="392" width="130" height="8" rx="4.0" fill="#c7c7cc"/><rect x="26" y="410" width="90" height="5" rx="2.5" fill="#c7c7cc"/>
+          <g data-safari="27 26" fill="#fff" stroke="#c7c7cc"><circle cx="34" cy="446" r="16"/><rect x="56" y="430" width="128" height="32" rx="16"/><circle cx="206" cy="446" r="16"/></g>
+          <g data-safari="27 26"><path d="M36 441l-5 5 5 5" fill="none" stroke="#000" stroke-width="1.5"/><text x="126" y="449.5" text-anchor="middle" fill="#000">barocey.github.io</text></g>
+          <g data-safari="27" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"><path d="M67 442h11M67 446h11M67 450h7"/><rect x="199" y="442" width="10" height="10" rx="2.5"/><path d="M203 439h7a2.500 2.500 0 0 1 2.500 2.500v7"/></g>
+          <g data-safari="26"><circle cx="200" cy="446" r="1.7"/><circle cx="206" cy="446" r="1.7"/><circle cx="212" cy="446" r="1.7"/></g>
+          <g data-safari="old"><rect y="390" width="240" height="90" fill="#f9f9f9"/><rect x="16" y="397" width="208" height="28" rx="9" fill="#e3e3e8"/><text x="120" y="414.5" text-anchor="middle" fill="#000">barocey.github.io</text>
+            <g fill="none" stroke="#0a7aff" stroke-width="1.5" stroke-linecap="round"><path d="M37 441l-5 5 5 5M75 441l5 5-5 5"/><g transform="translate(120 447)"><path d="M-4-1h-2v8H6V-1H4M0 3V-7M-3-4l3-3 3 3"/></g><path d="M163 442c-3-2-6-2-8-1v10c2-1 5-1 8 1 3-2 6-2 8-1v-10c-2-1-5-1-8 1zv10"/><rect x="199" y="442" width="10" height="10" rx="2.5"/><path d="M203 439h7a2.500 2.500 0 0 1 2.500 2.500v7"/></g></g>
+          <g class="scene menu"><g id="menu">
+            <rect y="262" width="134" height="160" rx="16" fill="#fff" stroke="#c7c7cc"/><rect x="6" y="268" width="122" height="32" rx="11" fill="#d6e8ff"/>
+            <g transform="translate(22 285)" fill="none" stroke="#0a60c4" stroke-width="1.5" stroke-linecap="round"><path d="M-4-1h-2v8H6V-1H4M0 3V-7M-3-4l3-3 3 3"/></g><text x="38" y="288" font-size="12" font-weight="600" fill="#000">Paylaş</text>
+            <rect x="15" y="310" width="14" height="14" rx="4" fill="#d1d1d6"/><rect x="38" y="314" width="70" height="6" rx="3.0" fill="#c7c7cc"/><rect x="15" y="338" width="14" height="14" rx="4" fill="#d1d1d6"/><rect x="38" y="342" width="54" height="6" rx="3.0" fill="#c7c7cc"/><rect x="15" y="366" width="14" height="14" rx="4" fill="#d1d1d6"/><rect x="38" y="370" width="76" height="6" rx="3.0" fill="#c7c7cc"/><rect x="15" y="394" width="14" height="14" rx="4" fill="#d1d1d6"/><rect x="38" y="398" width="60" height="6" rx="3.0" fill="#c7c7cc"/>
+          </g></g>
+          <g class="sheet share"><rect x="6" y="226" width="228" height="260" rx="22" fill="#f9f9fb" stroke="#c7c7cc"/><image href="icon.png" x="18" y="242" width="30" height="30" clip-path="url(#round)"/><text x="56" y="255" font-weight="600" fill="#000">Kincik</text><text x="56" y="267" font-size="8" fill="#6e6e73">barocey.github.io</text>
+            <circle cx="36" cy="312" r="16" fill="#e3e3e8"/><circle cx="78" cy="312" r="16" fill="#e3e3e8"/><circle cx="120" cy="312" r="16" fill="#e3e3e8"/><circle cx="162" cy="312" r="16" fill="#e3e3e8"/><circle cx="204" cy="312" r="16" fill="#e3e3e8"/>
+            <circle cx="42" cy="378" r="17" fill="#e3e3e8"/><rect x="29" y="404" width="26" height="5" rx="2.5" fill="#c7c7cc"/><circle cx="94" cy="378" r="17" fill="#e3e3e8"/><rect x="81" y="404" width="26" height="5" rx="2.5" fill="#c7c7cc"/><circle cx="146" cy="378" r="17" fill="#e3e3e8"/><rect x="133" y="404" width="26" height="5" rx="2.5" fill="#c7c7cc"/>
+            <circle cx="198" cy="378" r="17" fill="#d6e8ff"/><path d="M192 375l6 6 6-6" fill="none" stroke="#0a60c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="185" y="404" width="26" height="5" rx="2.5" fill="#c7c7cc"/></g>
+          <g class="sheet list"><rect x="6" y="110" width="228" height="376" rx="22" fill="#f9f9fb" stroke="#c7c7cc"/><image href="icon.png" x="18" y="126" width="30" height="30" clip-path="url(#round)"/><text x="56" y="139" font-weight="600" fill="#000">Kincik</text><text x="56" y="151" font-size="8" fill="#6e6e73">barocey.github.io</text><rect x="31" y="189" width="14" height="14" rx="4" fill="#d1d1d6"/><rect x="56" y="193" width="90" height="6" rx="3.0" fill="#c7c7cc"/><rect x="31" y="231" width="14" height="14" rx="4" fill="#d1d1d6"/><rect x="56" y="235" width="70" height="6" rx="3.0" fill="#c7c7cc"/><rect x="31" y="273" width="14" height="14" rx="4" fill="#d1d1d6"/><rect x="56" y="277" width="110" height="6" rx="3.0" fill="#c7c7cc"/><rect x="20" y="302" width="200" height="40" rx="10" fill="#d6e8ff"/><g transform="translate(38 322)" fill="none" stroke="#0a60c4" stroke-width="1.5" stroke-linecap="round"><rect x="-7" y="-7" width="14" height="14" rx="3.5"/><path d="M0-3.5v7M-3.5 0h7"/></g><text x="56" y="326" font-size="11.5" font-weight="600" fill="#000">Ana Ekrana Ekle</text><rect x="31" y="357" width="14" height="14" rx="4" fill="#d1d1d6"/><rect x="56" y="361" width="80" height="6" rx="3.0" fill="#c7c7cc"/><rect x="31" y="399" width="14" height="14" rx="4" fill="#d1d1d6"/><rect x="56" y="403" width="60" height="6" rx="3.0" fill="#c7c7cc"/></g>
+          <g class="sheet confirm"><rect x="6" y="56" width="228" height="430" rx="22" fill="#f2f2f7" stroke="#c7c7cc"/>
+            <path d="M25 81l8 8M33 81l-8 8" stroke="#000" stroke-width="1.5" stroke-linecap="round"/><text x="112" y="89" text-anchor="middle" font-size="11.5" font-weight="600" fill="#000">Ana Ekrana Ekle</text>
+            <rect x="182" y="72" width="42" height="26" rx="13" fill="#0a7aff"/><text x="203" y="89" text-anchor="middle" font-size="11.5" font-weight="600" fill="#fff">Ekle</text>
+            <rect x="16" y="114" width="208" height="52" rx="12" fill="#fff"/><image href="icon.png" x="24" y="122" width="36" height="36" clip-path="url(#round)"/><text x="70" y="144" font-size="12" fill="#000">Kincik</text>
+            <rect x="16" y="178" width="208" height="38" rx="12" fill="#fff"/><text x="26" y="200.5" fill="#000">Web Uygulaması Olarak Aç</text><rect x="186" y="188" width="30" height="18" rx="9" fill="#34c759"/><circle cx="207" cy="197" r="7.5" fill="#fff"/></g>
+        </g>
+      </g>
+      <g id="finger"><circle class="ring" r="15" fill="none" stroke="#0a7aff" stroke-width="3"/><circle r="11" fill="#0a7aff" fill-opacity=".45" stroke="#fff" stroke-width="2"/></g>
+    </svg>
+    <ol class="sr" id="steps"></ol>
+    <div id="controls">
+      <button id="back" aria-label="Önceki adım">‹</button><button id="play"></button><button id="next" aria-label="Sonraki adım">›</button>
+      <span id="count"></span>
+    </div>
+    <p class="meta" style="margin: 0">Ekranında Paylaş düğmesi (yukarı oklu kare) varsa doğrudan ona bas.</p>
   </div>
   <div id="android" hidden>
     <ol>
@@ -85,8 +156,10 @@ dialog .primary { background: var(--accent); border-color: var(--accent); color:
     <p class="meta">Bu seçenek yoksa sayfa başka bir uygulamanın içinde açılmıştır. Linki kopyala ve Chrome'da aç.</p>
   </div>
   <p id="computer" hidden>Bu sayfayı telefonunda aç. Linki kopyalayıp kendine gönderebilirsin.</p>
-  <button id="copy">Linki kopyala</button>
-  <form method="dialog"><button>Kapat</button></form>
+  <div id="ends">
+    <button id="copy">Linki kopyala</button>
+    <form method="dialog"><button>Kapat</button></form>
+  </div>
 </dialog>
 <script>
 const REGIONS = { kibris: "Kıbrıs", turkiye: "Türkiye", dunya: "Dünya" };
@@ -193,6 +266,56 @@ const iphone = !android && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (nav
 const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 let offer;
 
+// Safari moved this button: left of the address in version 27, right of it in 26, a row of buttons before that.
+const version = Number(navigator.userAgent.match(/Version\/(\d+)/)?.[1] ?? 27);
+const safari = version >= 27 ? "27" : version === 26 ? "26" : "old";
+const STEPS = [
+  ["home", 38, 190, "Bu sayfayı Safari'de aç"],
+  ...{
+    27: [["bar", 72, 446, "Adres çubuğunun solundaki üç çizgiye bas"], ["menu", 124, 284, "Paylaş'a bas"], ["share", 198, 378, "Sağdaki aşağı oklu düğmeye bas"]],
+    26: [["bar", 206, 446, "Adres çubuğunun sağındaki üç noktaya bas"], ["menu", 198, 284, "Paylaş'a bas"], ["share", 198, 378, "Sağdaki aşağı oklu düğmeye bas"]],
+    old: [["bar", 120, 446, "Alttaki Paylaş düğmesine bas"]],
+  }[safari],
+  ["list", 176, 322, "Listeden Ana Ekrana Ekle'ye bas"],
+  ["confirm", 218, 98, "Sağ üstteki Ekle'ye bas"],
+  ["done", 93, 190, "Hazır! Kincik artık ana ekranında"],
+];
+let step = 0, timer;
+
+function showStep(n) {
+  step = (n + STEPS.length) % STEPS.length;
+  const [scene, x, y, text] = STEPS[step];
+  $("film").dataset.scene = scene;
+  $("finger").style.transform = `translate(${x}px, ${y}px)`;
+  $("caption").textContent = text;
+  $("count").textContent = `${step + 1} / ${STEPS.length}`;
+}
+
+function play(on) {
+  clearInterval(timer);
+  if (on) timer = setInterval(() => showStep(step + 1), 3000);
+  $("play").textContent = on ? "❚❚" : "▶\uFE0E";
+  $("play").setAttribute("aria-label", on ? "Durdur" : "Oynat");
+  $("play").onclick = () => play(!on);
+}
+
+function openGuide() {
+  $("guide").showModal();
+  if (!iphone) return;
+  showStep(0);
+  play(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+if (iphone) {
+  $("guide").classList.add("film");
+  for (const part of document.querySelectorAll("[data-safari]")) part.toggleAttribute("hidden", !part.dataset.safari.split(" ").includes(safari));
+  $("menu").setAttribute("transform", `translate(${safari === "26" ? 90 : 16} 0)`);
+  $("steps").replaceChildren(...STEPS.map(s => el("li", s[3])));
+  $("back").onclick = () => { play(false); showStep(step - 1); };
+  $("next").onclick = () => { play(false); showStep(step + 1); };
+  $("guide").addEventListener("close", () => play(false));
+}
+
 function showWay() {
   $("one-tap").hidden = !offer;
   $("iphone").hidden = !iphone;
@@ -209,7 +332,7 @@ addEventListener("appinstalled", () => {
   $("guide").close();
   $("install").hidden = true;
 });
-$("install").onclick = () => $("guide").showModal();
+$("install").onclick = openGuide;
 $("add").onclick = async () => {
   offer.prompt();
   await offer.userChoice;
@@ -229,7 +352,7 @@ $("copy").onclick = async () => {
 showWay();
 if (!installed) {
   $("install").hidden = false;
-  if (location.hash === "#ekle") $("guide").showModal();
+  if (location.hash === "#ekle") openGuide();
 }
 </script>
 </body>
