@@ -55,9 +55,8 @@ dialog.film { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-
   padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 12px); }
 dialog.film[open] { display: flex; flex-direction: column; }
 .film h2 { font-size: 15px; font-weight: 400; color: var(--muted); margin: 0; }
-.film #ends { display: flex; gap: 8px; margin-top: 8px; }
-.film #ends > * { flex: 1; }
-.film #ends button { margin: 0; }
+.film form { position: absolute; top: calc(env(safe-area-inset-top) + 4px); right: 8px; }
+.film form button { width: 44px; margin: 0; padding: 0; border: 0; background: none; font-size: 20px; }
 #iphone { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; }
 #caption { font-size: 22px; font-weight: 600; line-height: 1.25; min-height: 2.5em; margin: 8px 0; display: flex; align-items: center; }
 #film { flex: 1; min-height: 0; width: 100%; font: 10px -apple-system, system-ui, sans-serif; }
@@ -146,7 +145,6 @@ dialog.film[open] { display: flex; flex-direction: column; }
       <button id="back" aria-label="Önceki adım">‹</button><button id="play"></button><button id="next" aria-label="Sonraki adım">›</button>
       <span id="count"></span>
     </div>
-    <p class="meta" style="margin: 0">Ekranında Paylaş düğmesi (yukarı oklu kare) varsa doğrudan ona bas.</p>
   </div>
   <div id="android" hidden>
     <ol>
@@ -156,10 +154,8 @@ dialog.film[open] { display: flex; flex-direction: column; }
     <p class="meta">Bu seçenek yoksa sayfa başka bir uygulamanın içinde açılmıştır. Linki kopyala ve Chrome'da aç.</p>
   </div>
   <p id="computer" hidden>Bu sayfayı telefonunda aç. Linki kopyalayıp kendine gönderebilirsin.</p>
-  <div id="ends">
-    <button id="copy">Linki kopyala</button>
-    <form method="dialog"><button>Kapat</button></form>
-  </div>
+  <button id="copy">Linki kopyala</button>
+  <form method="dialog"><button id="close" aria-label="Kapat">Kapat</button></form>
 </dialog>
 <script>
 const REGIONS = { kibris: "Kıbrıs", turkiye: "Türkiye", dunya: "Dünya" };
@@ -308,6 +304,7 @@ function openGuide() {
 
 if (iphone) {
   $("guide").classList.add("film");
+  $("close").textContent = "✕";
   for (const part of document.querySelectorAll("[data-safari]")) part.toggleAttribute("hidden", !part.dataset.safari.split(" ").includes(safari));
   $("menu").setAttribute("transform", `translate(${safari === "26" ? 90 : 16} 0)`);
   $("steps").replaceChildren(...STEPS.map(s => el("li", s[3])));
