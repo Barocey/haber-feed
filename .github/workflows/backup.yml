@@ -1,0 +1,14 @@
+name: Backup morning run
+# GitHub has not been firing the schedule in collect.yml. The wait timer of the "morning" environment
+# holds this run, without using a machine, and then it starts collect.yml. Delete once the schedule works.
+on: workflow_dispatch
+permissions:
+  actions: write
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    environment: morning
+    steps:
+      - run: gh workflow run collect.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
