@@ -16,7 +16,7 @@ def urls(card):
     return [link["url"] for link in card["links"]]
 
 
-base = {"title": "T", "summary": " s ", "region": "dunya", "topic": "Ekonomi", "importance": 9}
+base = {"title": "T", "summary": " s ", "region": "dunya", "topic": "Ekonomi", "importance": 9, "stale": False}
 cards = [digest.plain_card(story("z"))]
 digest.apply([
     {**base, "stories": [1, 2], "card": 0},
@@ -30,15 +30,23 @@ assert (cards[0]["title"], cards[0]["importance"], cards[1]["summary"]) == ("tz"
 assert digest.due(NOW, {}) and not digest.due(NOW, {"2026-12-13": {}})
 assert not digest.due(NOW - timedelta(hours=1), {})  # 05:20 is too early
 
+# One new development keeps a card fresh. Stale cards go last and stay out of the message.
+cards = []
+digest.apply([{**base, "stories": [1], "card": 0, "stale": True}, {**base, "stories": [2], "card": 0, "stale": True}],
+             [story("a"), story("b")], cards)
+digest.apply([{**base, "stories": [1], "card": 1}], [story("c")], cards)
+assert [c["stale"] for c in cards] == [False, True]
+assert notify.pick({"cards": cards}) == cards[:1]
+
 # Gemini handles the first batch and then fails: nothing is lost, nothing from yesterday repeats.
 digest.BATCH = 2
-answers = [[{**base, "stories": [1, 2], "card": 0}]]
+answers = [[{**base, "stories": [1], "card": 0, "stale": True}, {**base, "stories": [2], "card": 0}]]
 digest.ask = lambda prompt: answers.pop() if answers else (_ for _ in ()).throw(RuntimeError("limit"))
 yesterday = {"to": (NOW - timedelta(days=1)).isoformat(timespec="seconds"), "cards": [digest.plain_card(story("old"))]}
 status = {}
 made = digest.make_digest(NOW, [story("a"), story("old"), story("b"), story("c"), story("x", 40)],
                           {"2026-12-12": yesterday}, status)
-assert [urls(c) for c in made["cards"]] == [["a", "b"], ["c"]]
+assert [urls(c) for c in made["cards"]] == [["b"], ["c"], ["a"]]
 assert status["Gemini"]["error"] == "RuntimeError: limit"
 
 # The message uses Gemini's short texts, escapes them, and falls back to the card's own title.

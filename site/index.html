@@ -278,11 +278,13 @@ function render() {
   })));
   $("filter").replaceChildren("Konuları seç", el("span", hidden.size ? `${hidden.size} gizli` : "Hepsi açık"));
   const cards = digest.cards.filter(c => c.region === region && !hidden.has(c.topic)); // already sorted, most important first
-  $("feed").replaceChildren(...cards.slice(0, 5).map(lead),
+  const fresh = cards.filter(c => !c.stale), stale = cards.filter(c => c.stale);
+  $("feed").replaceChildren(...fresh.slice(0, 5).map(lead),
     ...TOPICS.flatMap(topic => {
-      const group = cards.slice(5).filter(c => c.topic === topic);
+      const group = fresh.slice(5).filter(c => c.topic === topic);
       return group.length ? [el("h2", topic, "topic"), ...group.map(row)] : [];
     }),
+    ...(stale.length ? [el("h2", "Dünden kalanlar", "topic"), ...stale.map(row)] : []),
     el("p", cards.length ? `${clock(digest.from)} ile ${clock(digest.to)} arası, ${cards.length} haber` : "Burada gösterilecek haber yok.", "meta"));
 }
 

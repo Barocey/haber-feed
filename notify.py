@@ -38,7 +38,7 @@ def day_name(now):
 
 def pick(digest):
     return [card for region, count in PICKS.items()
-            for card in [c for c in digest["cards"] if c["region"] == region][:count]]  # most important first
+            for card in [c for c in digest["cards"] if c["region"] == region and not c["stale"]][:count]]  # most important first
 
 
 def shorten(cards, now):
