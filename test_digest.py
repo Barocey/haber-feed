@@ -1,5 +1,7 @@
+import io
 import os
 import tempfile
+import urllib.error
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -7,6 +9,34 @@ import alert
 import digest
 import notify
 from notify import broken_note, message
+
+# A busy model is asked again next time, one that reached its daily limit is not.
+asked, state = [], {}
+def gemini(request, timeout):
+    model = request.full_url.split("/")[-1].split(":")[0]
+    asked.append(model)
+    code, text = state.get(model, (200, ""))
+    if code != 200:
+        raise urllib.error.HTTPError(request.full_url, code, "", {}, io.BytesIO(text.encode()))
+    return io.BytesIO(b'{"candidates": [{"content": {"parts": [{"text": "[]"}]}}]}')
+os.environ.setdefault("GEMINI_API_KEY", "x")
+real, digest.urllib.request.urlopen = digest.urllib.request.urlopen, gemini
+best, second, third = digest.MODELS
+day = (429, "x" * 400 + "GenerateRequestsPerDayPerProjectPerModel-FreeTier")
+assert digest.ask("") == [] and asked == [best]
+state.update({best: day, second: (503, "")})
+asked.clear(); digest.ask(""); assert asked == [best, second, third]
+asked.clear(); digest.ask(""); assert asked == [second, third]
+state.update({second: (429, "PerMinute"), third: day})
+try:
+    digest.ask("")
+    raise AssertionError("did not fail")
+except RuntimeError:
+    pass
+assert digest.used_up == {best, third}
+asked.clear(); digest.ask("", models=digest.MODELS + [digest.LITE]); assert asked == [second, digest.LITE]
+digest.used_up.clear()
+digest.urllib.request.urlopen = real
 
 NOW = datetime(2026, 12, 13, 3, 20, tzinfo=timezone.utc)  # 06:20 in Istanbul
 
@@ -71,9 +101,9 @@ except RuntimeError:
     pass
 
 # The message uses Gemini's short texts, escapes them, and falls back to the card's own title.
-notify.ask = lambda prompt, schema: [{"number": 2, "headline": "A & B", "line": "x < y"}, {"number": 9, "headline": "?", "line": ""}]
+notify.ask = lambda prompt, schema, models: [{"number": 2, "headline": "A & B", "line": "x < y"}, {"number": 9, "headline": "?", "line": ""}]
 assert message(made, NOW) == "<b>☀️ Günaydın! 13 Aralık Pazar</b>\n\n<b>🏝 tc</b>\n\n<b>🌍 A &amp; B</b>\nx &lt; y"
-notify.ask = lambda prompt, schema: (_ for _ in ()).throw(RuntimeError("limit"))
+notify.ask = lambda prompt, schema, models: (_ for _ in ()).throw(RuntimeError("limit"))
 assert message(made, NOW).endswith("<b>🏝 tc</b>\n\n<b>🌍 T</b>\ns")
 assert broken_note({"AA": {"last_ok": None, "error": "x"}, "BRT": {"last_ok": NOW.isoformat(), "error": "x"}}, NOW).endswith("kaynak: AA")
 assert broken_note({"BRT": {"last_ok": NOW.isoformat(), "error": None}}, NOW) == ""

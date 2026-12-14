@@ -11,7 +11,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 from collect import ROOT, STATUS, load, save
-from digest import DAYS, TZ, ask
+from digest import DAYS, LITE, MODELS, TZ, ask
 
 SENT = ROOT / "data/sent.json"  # the day of the last message
 SEND_AT = 7
@@ -50,7 +50,7 @@ def shorten(cards, now):
     texts = [(c["title"], c["summary"]) for c in cards]
     news = "\n".join(f"{n}. {title} -- {line}" for n, (title, line) in enumerate(texts, 1))
     try:
-        for item in ask(PROMPT.format(today=day_name(now)) + "\n" + news, SHORT):
+        for item in ask(PROMPT.format(today=day_name(now)) + "\n" + news, SHORT, MODELS + [LITE]):
             if 1 <= item["number"] <= len(texts) and item["headline"].strip():
                 texts[item["number"] - 1] = (item["headline"].strip(), item["line"].strip())
     except (RuntimeError, KeyError, TypeError, AttributeError) as error:
