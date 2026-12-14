@@ -62,9 +62,11 @@ article:first-child h2 { font-size: 31px; font-weight: 700; line-height: 1.12; l
 article:first-child p { margin-top: 10px; }
 h2.topic { font-size: 28px; line-height: 1.1; margin: 42px 0 8px; color: var(--accent); }
 .story { margin: 0 -10px; border-radius: 14px; }
-.story summary { padding: 13px 10px; font-size: 20px; line-height: 1.3; font-weight: 500; cursor: pointer; list-style: none; text-wrap: pretty; overflow-wrap: anywhere; }
+.story summary { display: flex; gap: 14px; padding: 13px 10px; font-size: 20px; line-height: 1.3; font-weight: 500; cursor: pointer; list-style: none; text-wrap: pretty; overflow-wrap: anywhere; }
 .story summary::-webkit-details-marker { display: none; }
-.story h3 { font: inherit; }
+.story h3 { flex: 1; min-width: 0; font: inherit; }
+.story summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 7px 3px 0 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.story[open] summary::after { margin-top: 11px; transform: rotate(225deg); }
 .story[open] { background: var(--card); }
 .story[open] summary { font-weight: 650; }
 .story p { margin: 0; padding: 0 10px; }
@@ -235,8 +237,10 @@ const clock = date => format(date, { day: "numeric", month: "long", hour: "2-dig
 
 function sources(item) {
   const node = el("div", "", "sources");
+  const seen = {};
   for (const link of item.links) {
-    const a = el("a", link.source);
+    const count = seen[link.source] = (seen[link.source] || 0) + 1;
+    const a = el("a", count > 1 ? `${link.source} ${count}` : link.source);
     a.href = link.url;
     a.title = link.title;
     a.target = "_blank";
