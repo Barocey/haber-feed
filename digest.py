@@ -51,6 +51,7 @@ Her yeni haberi tam olarak bir karta koy ve kartları JSON olarak döndür. Hiç
 - card: olay hazır kartlardan birindeyse o kartın numarası, değilse 0.
 - title: kısa, sade, tarafsız Türkçe başlık. Tık tuzağı kullanma. İngilizce haberleri Türkçeye çevir.
 - summary: başlıkta olmayan en önemli bilgiyi veren tek kısa Türkçe cümle. Ekleyecek bir şey yoksa boş bırak.
+  Haberde ölü, yaralı, tutar gibi önemli bir sayı varsa yaz; "can kaybı arttı" deyip sayıyı atlama.
   Yalnızca verilen metindeki bilgiyi kullan, hiçbir şey ekleme veya tahmin etme. Kaynaklar çelişiyorsa bunu belirt.
   "Bugün", "dün", "yarın" yerine haberin tarihine göre gün ve ay yaz (örneğin 13 Aralık).
 - region: haberin konusu nerede geçiyorsa. kibris adanın kuzeyini ve güneyini kapsar; Türkiye'yi doğrudan

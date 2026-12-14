@@ -247,17 +247,20 @@ function sources(item) {
   return node;
 }
 
+// Some sites send only a title, and Gemini is told not to invent the rest.
+const summary = item => item.summary ? el("p", item.summary) : el("p", "Özet yok, ayrıntı kaynakta.", "meta");
+
 // The first five are shown in full, the rest as one line that opens.
 function lead(item) {
   const node = el("article");
-  node.append(el("h2", item.title), el("p", item.summary), sources(item));
+  node.append(el("h2", item.title), summary(item), sources(item));
   return node;
 }
 
 function row(item) {
-  const node = el("details", "", "story"), summary = el("summary");
-  summary.append(el("h3", item.title));
-  node.append(summary, el("p", item.summary), sources(item));
+  const node = el("details", "", "story"), line = el("summary");
+  line.append(el("h3", item.title));
+  node.append(line, summary(item), sources(item));
   return node;
 }
 
