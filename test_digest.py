@@ -49,6 +49,23 @@ made = digest.make_digest(NOW, [story("a"), story("old"), story("b"), story("c")
 assert [urls(c) for c in made["cards"]] == [["b"], ["c"], ["a"]]
 assert status["Gemini"]["error"] == "RuntimeError: limit"
 
+# A busy Gemini is asked again, until the time is up.
+digest.time.sleep = lambda seconds: None
+replies = [RuntimeError("x: 503 busy"), []]
+def busy(prompt):
+    reply = replies.pop(0)
+    if isinstance(reply, Exception):
+        raise reply
+    return reply
+digest.ask = busy
+assert digest.ask_patiently("", digest.time.monotonic() + 99) == [] and not replies
+replies = [RuntimeError("x: 503 busy"), []]
+try:
+    digest.ask_patiently("", 0)
+    raise AssertionError("kept asking")
+except RuntimeError:
+    pass
+
 # The message uses Gemini's short texts, escapes them, and falls back to the card's own title.
 notify.ask = lambda prompt, schema: [{"number": 2, "headline": "A & B", "line": "x < y"}, {"number": 9, "headline": "?", "line": ""}]
 assert message(made, NOW) == "<b>☀️ Günaydın! 13 Aralık Pazar</b>\n\n<b>🏝 tc</b>\n\n<b>🌍 A &amp; B</b>\nx &lt; y"

@@ -5,6 +5,8 @@ not handle (limit reached, outage) become plain cards, so nothing is lost.
 """
 import json
 import os
+import re
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -16,7 +18,9 @@ DAYS = ROOT / "data/days"
 TZ = ZoneInfo("Europe/Istanbul")
 START_HOUR = 6  # the first hourly run after this makes the digest, in time for 07:00
 # Each model has its own free daily limit, so the next one is tried when one is used up.
-MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+# Not flash-lite: it once put 130 unrelated stories on one card.
+MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash"]
+PATIENCE = 25 * 60  # seconds to keep asking a busy Gemini, so the message still makes 07:00
 BATCH = 150
 # shortcut: 12 batches is 1800 stories a day, raise if the log shows more plain cards than that allows.
 BATCHES = 12
@@ -87,6 +91,18 @@ def ask(prompt, schema=SCHEMA):
     raise RuntimeError(" | ".join(errors))
 
 
+def ask_patiently(prompt, deadline):
+    while True:
+        try:
+            return ask(prompt)
+        except RuntimeError as error:
+            # Busy passes in minutes, a used up daily limit does not.
+            if not re.search("503|timed out", str(error)) or time.monotonic() > deadline:
+                raise
+            print("Gemini is busy, asking again in a minute")
+            time.sleep(60)
+
+
 def build_prompt(batch, cards, yesterday, now):
     lines = [PROMPT, "", f"OKUMA SAATİ: {now.astimezone(TZ):%d.%m.%Y %H:%M}", "", "DÜNKÜ KARTLAR"]
     lines += [f"- {card['title']} -- {card['summary']}" for card in yesterday]
@@ -149,10 +165,11 @@ def make_digest(now, stories, days, status):
     cards = []
     entry = status.setdefault("Gemini", {"last_ok": None})
     entry["error"] = None
+    deadline = time.monotonic() + PATIENCE
     try:
         for i in range(0, min(len(waiting), BATCH * BATCHES), BATCH):
             batch = waiting[i:i + BATCH]
-            apply(ask(build_prompt(batch, cards, yesterday, now)), batch, cards)
+            apply(ask_patiently(build_prompt(batch, cards, yesterday, now), deadline), batch, cards)
         entry["last_ok"] = now.isoformat(timespec="seconds")
     except (RuntimeError, KeyError, TypeError, AttributeError) as error:
         entry["error"] = f"{type(error).__name__}: {error}"
