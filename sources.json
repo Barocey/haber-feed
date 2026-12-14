@@ -1,10 +1,10 @@
 [
   {"name": "Yenidüzen", "region": "kibris", "url": "https://www.yeniduzen.com/rss"},
-  {"name": "Haber Kıbrıs", "region": "kibris", "url": "https://haberkibris.com/rss.php"},
+  {"name": "Haber Kıbrıs", "region": "kibris", "url": "https://haberkibris.com/rss.php", "text_after": "</h5>"},
   {"name": "Gündem Kıbrıs", "region": "kibris", "url": "https://www.gundemkibris.com/rss"},
   {"name": "Havadis", "region": "kibris", "url": "https://www.havadiskibris.com/feed/"},
   {"name": "Özgür Gazete", "region": "kibris", "url": "https://www.ozgurgazetekibris.com/feed"},
-  {"name": "BRT", "region": "kibris", "url": "https://brtk.net/feed/"},
+  {"name": "BRT", "region": "kibris", "url": "https://brtk.net/feed/", "skip_title": " \\d\\d\\.\\d\\d\\.\\d{4}$"},
   {"name": "Cyprus Mail", "region": "kibris", "url": "https://cyprus-mail.com/feed/"},
   {"name": "AA", "region": "turkiye", "url": "https://www.aa.com.tr/tr/rss/default?cat=guncel"},
   {"name": "TRT Haber", "region": "turkiye", "url": "https://www.trthaber.com/sondakika.rss"},

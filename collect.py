@@ -3,6 +3,8 @@ import html
 import json
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -16,6 +18,8 @@ NEWS = ROOT / "data/news.json"
 STATUS = ROOT / "data/status.json"
 KEEP = timedelta(days=7)
 MAX_BYTES = 10_000_000
+HEADERS = {"User-Agent": "Kincik/1.0 (personal RSS reader)"}
+MAX_PAGES = 40  # story pages read in one run
 
 
 def clean(text):
@@ -77,7 +81,7 @@ def parse_feed(raw, source, now):
 
 
 def fetch(source, now):
-    request = urllib.request.Request(source["url"], headers={"User-Agent": "Kincik/1.0 (personal RSS reader)"})
+    request = urllib.request.Request(source["url"], headers=HEADERS)
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             items = parse_feed(response.read(MAX_BYTES), source, now)
@@ -96,9 +100,38 @@ def merge(old, new, now):
 
 
 def wanted(item, sources):
-    """A source can list site sections to skip, such as horoscopes. The section is the first part of the link's path."""
+    """A source can list site sections to skip, such as horoscopes, or a pattern for titles that are not news, such as TV programmes.
+
+    The section is the first part of the link's path.
+    """
     section = urlsplit(item["link"]).path.strip("/").split("/")[0]
-    return not any(s["name"] == item["source"] and section in s.get("skip", []) for s in sources)
+    return not any(s["name"] == item["source"] and (
+        section in s.get("skip", []) or "skip_title" in s and re.search(s["skip_title"], item["title"])) for s in sources)
+
+
+def page_text(page, after):
+    """The start of a story, for a site whose feed sends only titles."""
+    text = page.partition(after)[2]
+    return clean(re.sub(r"(?is)<!--.*?-->|<(script|style|h[1-6])\b.*?</\1>", " ", text))[:500]
+
+
+def read_pages(stories, sources, now):
+    """Fill in missing summaries from the story's own page. Each page is opened once, slowly."""
+    after = {s["name"]: s["text_after"] for s in sources if "text_after" in s}
+    day_ago = (now - timedelta(days=1)).isoformat(timespec="seconds")
+    waiting = [s for s in stories if s["source"] in after and not s["summary"] and "read" not in s and s["date"] >= day_ago]
+    for story in waiting[:MAX_PAGES]:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(story["link"], headers=HEADERS), timeout=20) as response:
+                story["summary"] = page_text(response.read(MAX_BYTES).decode("utf-8", "replace"), after[story["source"]])
+        except urllib.error.HTTPError as error:
+            print(f"Could not read a page: {error.code}")
+        except OSError as error:
+            print(f"Pages are not answering, trying again next time: {error}")
+            return
+        story["read"] = True
+        time.sleep(1)
+    print(f"Read {min(len(waiting), MAX_PAGES)} of {len(waiting)} pages")
 
 
 def load(path, default):
@@ -124,6 +157,7 @@ def main():
             entry["last_ok"] = now.isoformat(timespec="seconds")
     stories = merge(old, [item for items, _ in results for item in items], now)
     stories = [s for s in stories if wanted(s, sources)]
+    read_pages(stories, sources, now)
     for source, (items, error) in zip(sources, results):
         fresh = sum(s["source"] == source["name"] and s["link"] not in known for s in stories)
         print(f"{source['name']:16} {error or f'{len(items)} stories, {fresh} new'}")

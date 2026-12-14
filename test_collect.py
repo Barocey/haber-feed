@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from collect import clean, clean_link, merge, parse_feed, wanted
+from collect import clean, clean_link, merge, page_text, parse_feed, wanted
 
 NOW = datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
 SOURCE = {"name": "Test", "region": "kibris"}
@@ -31,4 +31,9 @@ sources = [{"name": "A", "skip": ["astroloji"]}, {"name": "B"}]
 assert not wanted({"link": "https://x.com/astroloji/koc-1", "source": "A"}, sources)
 assert wanted({"link": "https://x.com/spor/astroloji-2", "source": "A"}, sources)
 assert wanted({"link": "https://x.com/astroloji/3", "source": "B"}, sources) and wanted({"link": "https://x.com", "source": "A"}, sources)
+sources = [{"name": "A", "skip_title": r" \d\d\.\d\d\.\d{4}$"}]
+assert not wanted({"link": "https://x.com/1", "source": "A", "title": "Ana Haber 13.12.2026"}, sources)
+assert wanted({"link": "https://x.com/1", "source": "A", "title": "13.12.2026 kazası"}, sources)
+assert page_text("<h5>date</h5><!-- <p>ad</p> --><script>x()</script><h6></h6><p>Bir &amp; iki</p>", "</h5>") == "Bir & iki"
+assert page_text("<p>a changed page</p>", "</h5>") == ""
 print("ok")
