@@ -1,0 +1,26 @@
+name: Keep going
+# GitHub rarely fires the schedule in collect.yml, so this starts it and then itself, again and again.
+# The wait timer of the "wait" environment sets the pace, without using a machine.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "47 * * * *" # starts the chain again if it ever broke
+permissions:
+  actions: write
+# One run waits and at most one queues behind it, so extra starts never become a second chain.
+concurrency: loop
+jobs:
+  next:
+    runs-on: ubuntu-latest
+    environment: wait
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          retry() { for i in 1 2 3 4; do "$@" && return; sleep 30; done; return 1; }
+          timer() { gh api "repos/$GH_REPO/environments/wait" --jq '.protection_rules[].wait_timer // empty' | grep -qx '[1-9][0-9]*'; }
+          # Without the timer this would restart itself nonstop.
+          retry timer || { echo "The wait environment has no wait timer"; exit 1; }
+          retry gh workflow run loop.yml --ref main
+          retry gh workflow run collect.yml --ref main
