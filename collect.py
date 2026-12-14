@@ -95,6 +95,12 @@ def merge(old, new, now):
     return sorted((s for s in stories.values() if s["date"] >= oldest), key=lambda s: s["date"], reverse=True)
 
 
+def wanted(item, sources):
+    """A source can list site sections to skip, such as horoscopes. The section is the first part of the link's path."""
+    section = urlsplit(item["link"]).path.strip("/").split("/")[0]
+    return not any(s["name"] == item["source"] and section in s.get("skip", []) for s in sources)
+
+
 def load(path, default):
     return json.loads(path.read_text("utf-8")) if path.exists() else default
 
@@ -117,6 +123,7 @@ def main():
         if not error:
             entry["last_ok"] = now.isoformat(timespec="seconds")
     stories = merge(old, [item for items, _ in results for item in items], now)
+    stories = [s for s in stories if wanted(s, sources)]
     for source, (items, error) in zip(sources, results):
         fresh = sum(s["source"] == source["name"] and s["link"] not in known for s in stories)
         print(f"{source['name']:16} {error or f'{len(items)} stories, {fresh} new'}")

@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from collect import clean, clean_link, merge, parse_feed
+from collect import clean, clean_link, merge, parse_feed, wanted
 
 NOW = datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
 SOURCE = {"name": "Test", "region": "kibris"}
@@ -26,4 +26,9 @@ again = {**old, "title": "second"}
 expired = {"link": "b", "title": "old", "date": (NOW - timedelta(days=8)).isoformat()}
 assert merge([old, expired], [again], NOW) == [old]
 assert clean("<b>a</b>\n b") == "a b" and clean_link("") is None
+
+sources = [{"name": "A", "skip": ["astroloji"]}, {"name": "B"}]
+assert not wanted({"link": "https://x.com/astroloji/koc-1", "source": "A"}, sources)
+assert wanted({"link": "https://x.com/spor/astroloji-2", "source": "A"}, sources)
+assert wanted({"link": "https://x.com/astroloji/3", "source": "B"}, sources) and wanted({"link": "https://x.com", "source": "A"}, sources)
 print("ok")
