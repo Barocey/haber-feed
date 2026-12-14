@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 120
     environment:
       name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+      url: ${{ steps.pages.outputs.page_url || steps.pages_again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - name: Load saved news
@@ -60,15 +60,22 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+      # GitHub sometimes cannot find the page uploaded a second ago, so try twice.
       - uses: actions/deploy-pages@v5
         id: pages
+        continue-on-error: true
+      - if: steps.pages.outcome == 'failure'
+        run: sleep 30
+      - uses: actions/deploy-pages@v5
+        id: pages_again
+        if: steps.pages.outcome == 'failure'
       - name: Send the morning message
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL: "@KincikNews"
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          SITE_URL: ${{ steps.pages.outputs.page_url }}
+          SITE_URL: ${{ steps.pages.outputs.page_url || steps.pages_again.outputs.page_url }}
         run: python3 -u notify.py
       - name: Remember that it was sent
         if: "!cancelled()"
