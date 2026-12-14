@@ -2,7 +2,7 @@ name: Collect news
 on:
   schedule:
     - cron: "17 * * * *"
-    # GitHub sometimes skips a scheduled run, so try the morning digest (06:17 in Istanbul) again at 06:37.
+    # GitHub sometimes skips a scheduled run, so try again at 06:37 in Istanbul, before the morning message.
     - cron: "37 3 * * *"
   workflow_dispatch:
   push:

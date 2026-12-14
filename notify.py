@@ -15,6 +15,7 @@ from digest import DAYS, LITE, MODELS, TZ, ask
 
 SENT = ROOT / "data/sent.json"  # the day of the last message
 SEND_AT = 7
+MAX_WAIT = 45 * 60  # seconds; longer than the half hour between runs, so one of them is always close enough
 PICKS = {"kibris": 2, "turkiye": 2, "dunya": 1}
 ICONS = {"kibris": "🏝", "turkiye": "🇹🇷", "dunya": "🌍"}
 MONTHS = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
@@ -101,9 +102,12 @@ def main(now=None):
         save(SENT, sent)
         print("No message due")
         return
+    wait = (local.replace(hour=SEND_AT, minute=0, second=0, microsecond=0) - local).total_seconds()
+    if wait > MAX_WAIT:
+        print("Too early, a later run sends the message")
+        return
     text = message(digest, now)
     note = broken_note(load(STATUS, {}), now)
-    wait = (local.replace(hour=SEND_AT, minute=0, second=0, microsecond=0) - local).total_seconds()
     if wait > 0:
         print(f"Waiting {wait / 60:.0f} minutes")
         time.sleep(wait)

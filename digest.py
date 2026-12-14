@@ -16,7 +16,7 @@ from collect import KEEP, NEWS, ROOT, STATUS, load, save
 
 DAYS = ROOT / "data/days"
 TZ = ZoneInfo("Europe/Istanbul")
-START_HOUR = 6  # the first hourly run after this makes the digest, in time for 07:00
+START_HOUR = 5  # the first run after this makes the digest, in time for 07:00 even when Gemini is slow
 # Each model has its own free daily limit, so the next one is tried when one is used up.
 MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash"]
 # Only for short texts: it once put 130 unrelated stories on one card.

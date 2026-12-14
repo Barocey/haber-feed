@@ -62,7 +62,7 @@ assert [urls(c) for c in cards] == [["z", "c"], ["a", "b"], ["d"]]
 assert (cards[0]["title"], cards[0]["importance"], cards[1]["summary"]) == ("tz", 5, "s")
 
 assert digest.due(NOW, {}) and not digest.due(NOW, {"2026-12-13": {}})
-assert not digest.due(NOW - timedelta(hours=1), {})  # 05:20 is too early
+assert not digest.due(NOW - timedelta(hours=2), {})  # 04:20 is too early
 
 # One new development keeps a card fresh. Stale cards go last and stay out of the message.
 cards = []
@@ -130,6 +130,8 @@ with tempfile.TemporaryDirectory() as folder:
         pass
     assert notify.load(notify.SENT, None) == "2026-12-12"
     broken = False
+    notify.main(NOW - timedelta(hours=1))  # 05:20: the digest is ready, the message waits for a later run
+    assert not posts and notify.load(notify.SENT, None) == "2026-12-12"
     notify.main(later)
     notify.main(later)
     assert posts == ["channel"]
