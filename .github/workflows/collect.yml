@@ -56,17 +56,13 @@ jobs:
           git commit -qm "News $(date -u +%FT%H:%MZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data
       - name: Build the page
-        if: steps.digest.outputs.new || github.event_name != 'schedule'
         run: cp -r data/days site/days
       - uses: actions/upload-pages-artifact@v5
-        if: steps.digest.outputs.new || github.event_name != 'schedule'
         with:
           path: site
       - uses: actions/deploy-pages@v5
         id: pages
-        if: steps.digest.outputs.new || github.event_name != 'schedule'
       - name: Send the morning message
-        if: steps.digest.outputs.new
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -74,6 +70,19 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SITE_URL: ${{ steps.pages.outputs.page_url }}
         run: python3 -u notify.py
+      - name: Remember that it was sent
+        if: "!cancelled()"
+        run: |
+          [ -d data/.git ] || exit 0
+          cd data
+          git add .
+          git diff --cached --quiet && exit 0
+          git commit -q --amend --no-edit
+          for i in 1 2 3; do
+            git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data && exit 0
+            sleep 10
+          done
+          exit 1
       - name: Report a failed digest
         if: steps.digest.outcome == 'failure'
         run: exit 1

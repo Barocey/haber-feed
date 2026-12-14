@@ -1,4 +1,7 @@
-"""Posts the morning message to the Telegram channel, waiting until 07:00 if it is early."""
+"""Posts the morning message to the Telegram channel once a day, waiting until 07:00 if it is early.
+
+Every run calls this, so a message that failed is sent by the next run.
+"""
 import html
 import json
 import os
@@ -7,9 +10,10 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-from collect import STATUS, load
+from collect import ROOT, STATUS, load, save
 from digest import DAYS, TZ, ask
 
+SENT = ROOT / "data/sent.json"  # the day of the last message
 SEND_AT = 7
 PICKS = {"kibris": 2, "turkiye": 2, "dunya": 1}
 ICONS = {"kibris": "🏝", "turkiye": "🇹🇷", "dunya": "🌍"}
@@ -74,16 +78,29 @@ def send(chat, text, link=None):
         body["reply_markup"] = {"inline_keyboard": [[{"text": "Tüm haberleri aç", "url": link}]]}
     url = f"https://api.telegram.org/bot{os.environ['TELEGRAM_BOT_TOKEN'].strip()}/sendMessage"
     request = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
-    try:
-        urllib.request.urlopen(request, timeout=30).close()
-    except urllib.error.HTTPError as error:
-        raise SystemExit(f"Telegram refused the message: {error.code} {error.read().decode()}")
+    for pause in (30, 60, 0):
+        try:
+            urllib.request.urlopen(request, timeout=30).close()
+            return
+        except urllib.error.HTTPError as error:
+            problem = f"{error.code} {error.read().decode()}"
+        except OSError as error:
+            problem = f"{type(error).__name__}: {error}"
+        print(f"Telegram did not take the message: {problem}")
+        time.sleep(pause)
+    raise SystemExit("Telegram did not take the message three times")
 
 
-def main():
-    now = datetime.now(timezone.utc)
+def main(now=None):
+    now = now or datetime.now(timezone.utc)
     local = now.astimezone(TZ)
-    digest = load(DAYS / f"{local:%Y-%m-%d}.json", None)
+    today = f"{local:%Y-%m-%d}"
+    digest = load(DAYS / f"{today}.json", None)
+    sent = load(SENT, today)  # without the file, staying silent beats posting twice
+    if sent == today or not digest:
+        save(SENT, sent)
+        print("No message due")
+        return
     text = message(digest, now)
     note = broken_note(load(STATUS, {}), now)
     wait = (local.replace(hour=SEND_AT, minute=0, second=0, microsecond=0) - local).total_seconds()
@@ -91,6 +108,7 @@ def main():
         print(f"Waiting {wait / 60:.0f} minutes")
         time.sleep(wait)
     send(os.environ["TELEGRAM_CHANNEL"], text, os.environ["SITE_URL"])
+    save(SENT, today)
     print("Sent")
     if note:  # only the owner can fix a source, so the channel does not hear about it
         send(os.environ["TELEGRAM_CHAT_ID"], note)

@@ -1,5 +1,9 @@
+import os
+import tempfile
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
+import alert
 import digest
 import notify
 from notify import broken_note, message
@@ -73,4 +77,33 @@ notify.ask = lambda prompt, schema: (_ for _ in ()).throw(RuntimeError("limit"))
 assert message(made, NOW).endswith("<b>🏝 tc</b>\n\n<b>🌍 T</b>\ns")
 assert broken_note({"AA": {"last_ok": None, "error": "x"}, "BRT": {"last_ok": NOW.isoformat(), "error": "x"}}, NOW).endswith("kaynak: AA")
 assert broken_note({"BRT": {"last_ok": NOW.isoformat(), "error": None}}, NOW) == ""
+
+# The message goes out once a day. A failed one is sent by the next run.
+posts, broken = [], True
+def post(chat, text, link=None):
+    if broken:
+        raise SystemExit("down")
+    posts.append(chat)
+notify.send = post
+os.environ.update(TELEGRAM_CHANNEL="channel", TELEGRAM_CHAT_ID="owner", SITE_URL="x")
+with tempfile.TemporaryDirectory() as folder:
+    notify.DAYS, notify.SENT, notify.STATUS = Path(folder), Path(folder) / "sent.json", Path(folder) / "status.json"
+    later = NOW + timedelta(hours=1)  # 07:20
+    notify.save(notify.DAYS / "2026-12-13.json", made)
+    notify.main(later)  # no record yet: stay silent
+    assert notify.load(notify.SENT, None) == "2026-12-13" and not posts
+    notify.save(notify.SENT, "2026-12-12")
+    try:
+        notify.main(later)
+        raise AssertionError("did not fail")
+    except SystemExit:
+        pass
+    assert notify.load(notify.SENT, None) == "2026-12-12"
+    broken = False
+    notify.main(later)
+    notify.main(later)
+    assert posts == ["channel"]
+
+assert alert.late(later, "2026-12-12") and not alert.late(later, "2026-12-13")
+assert not alert.late(NOW, "2026-12-12") and not alert.late(later + timedelta(minutes=20), "2026-12-12")
 print("ok")

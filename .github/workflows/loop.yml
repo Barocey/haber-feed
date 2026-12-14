@@ -7,6 +7,7 @@ on:
     - cron: "47 * * * *" # starts the chain again if it ever broke
 permissions:
   actions: write
+  contents: read
 # One run waits and at most one queues behind it, so extra starts never become a second chain.
 concurrency: loop
 jobs:
@@ -24,3 +25,14 @@ jobs:
           retry timer || { echo "The wait environment has no wait timer"; exit 1; }
           retry gh workflow run loop.yml --ref main
           retry gh workflow run collect.yml --ref main
+      - uses: actions/checkout@v7
+      - name: Say so if the morning message is late
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL: "@KincikNews"
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          mkdir data
+          git fetch -q --depth 1 origin data
+          git archive FETCH_HEAD | tar -x -C data
+          python3 alert.py

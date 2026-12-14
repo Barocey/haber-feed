@@ -13,7 +13,7 @@ Page: https://barocey.github.io/kincik/
 1. Fork this repository and edit `sources.json`.
 2. Add three secrets under **Settings > Secrets and variables > Actions**: `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (your own chat, for notes about broken sources).
 3. Under **Settings > Pages**, set the source to **GitHub Actions**.
-4. Put your channel in `TELEGRAM_CHANNEL` in `.github/workflows/collect.yml` and make your bot an admin there.
+4. Put your channel in `TELEGRAM_CHANNEL` in both files in `.github/workflows` and make your bot an admin there.
 5. Under **Settings > Environments**, create `wait` with a wait timer of 30 minutes.
 6. In the **Actions** tab, enable the workflows and run **Keep going** once. It keeps itself running.
 

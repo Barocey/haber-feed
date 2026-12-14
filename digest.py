@@ -200,9 +200,6 @@ def main():
         del days[day]
     save(DAYS / "index.json", sorted(days, reverse=True))
     save(STATUS, status)
-    if "GITHUB_OUTPUT" in os.environ:
-        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-            output.write("new=true\n")
 
 
 if __name__ == "__main__":
