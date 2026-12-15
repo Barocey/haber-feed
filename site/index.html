@@ -58,9 +58,10 @@ main { max-width: 680px; margin: 0 auto; padding: 8px 22px calc(env(safe-area-in
 article { margin: 4px 0 22px; }
 article h2 { font-size: 23px; font-weight: 600; line-height: 1.2; }
 article p { margin: 5px 0 0; }
-article:first-child h2 { font-size: 31px; font-weight: 700; line-height: 1.12; letter-spacing: -.01em; }
-article:first-child p { margin-top: 10px; }
+article:first-of-type h2 { font-size: 31px; font-weight: 700; line-height: 1.12; letter-spacing: -.01em; }
+article:first-of-type p { margin-top: 10px; }
 h2.topic { font-size: 28px; line-height: 1.1; margin: 42px 0 8px; color: var(--accent); }
+h2.first { margin-top: 12px; }
 .story { margin: 0 -10px; border-radius: 14px; }
 .story summary { display: flex; gap: 14px; padding: 13px 10px; font-size: 20px; line-height: 1.3; font-weight: 500; cursor: pointer; list-style: none; text-wrap: pretty; overflow-wrap: anywhere; }
 .story summary::-webkit-details-marker { display: none; }
@@ -216,7 +217,7 @@ const REGIONS = { kibris: "Kıbrıs", turkiye: "Türkiye", dunya: "Dünya" };
 const TOPICS = ["Siyaset", "Ekonomi", "Olaylar", "Yaşam", "Spor", "Magazin ve kültür", "Bilim ve teknoloji", "Diğer"];
 const $ = id => document.getElementById(id);
 const hidden = new Set(JSON.parse(localStorage.getItem("hidden") || "[]"));
-let region = "kibris", day, days = [], digest;
+let region = "kibris", day, days = [], digest, latest;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -286,12 +287,17 @@ function render() {
   })));
   $("filter").replaceChildren("Konuları seç", el("span", hidden.size ? `${hidden.size} gizli` : "Hepsi açık"));
   const cards = digest.cards.filter(c => c.region === region && !hidden.has(c.topic)); // already sorted, most important first
-  const fresh = cards.filter(c => !c.stale), stale = cards.filter(c => c.stale);
-  $("feed").replaceChildren(...fresh.slice(0, 5).map(lead),
+  const fresh = cards.filter(c => !c.stale && !c.guney), south = cards.filter(c => !c.stale && c.guney), stale = cards.filter(c => c.stale);
+  // Stories after the morning digest, newest first, only on the latest day. The morning paper below keeps its order.
+  const late = day === days[0] && latest?.from === digest.to ? latest.cards.filter(c => c.region === region && !hidden.has(c.topic)) : [];
+  $("feed").replaceChildren(
+    ...(late.length ? [el("h2", "Son gelenler", "topic first"), ...late.map(row), el("h2", "Sabahın haberleri", "topic")] : []),
+    ...fresh.slice(0, 5).map(lead),
     ...TOPICS.flatMap(topic => {
       const group = fresh.slice(5).filter(c => c.topic === topic);
       return group.length ? [el("h2", topic, "topic"), ...group.map(row)] : [];
     }),
+    ...(south.length ? [el("h2", "Güney Kıbrıs", "topic"), ...south.map(row)] : []),
     ...(stale.length ? [el("h2", "Dünden kalanlar", "topic"), ...stale.map(row)] : []),
     el("p", cards.length ? `${clock(digest.from)} ile ${clock(digest.to)} arası, ${cards.length} haber` : "Burada gösterilecek haber yok.", "meta"));
 }
@@ -320,14 +326,17 @@ async function start() {
     $("feed").textContent = "Haberler yüklenemedi. İnternetini kontrol edip sayfayı yenile.";
     return;
   }
+  latest = await get("latest.json").catch(() => null);
   await open(days[0]);
 }
 
 // An app on the iPhone home screen stays in memory overnight, so look for a new digest on return.
 document.addEventListener("visibilitychange", async () => {
   if (document.hidden) return;
-  const latest = await get("days/index.json").catch(() => days);
-  if (latest[0] !== days[0]) start();
+  const newest = await get("days/index.json").catch(() => days);
+  if (newest[0] !== days[0]) return start();
+  latest = await get("latest.json").catch(() => latest);
+  if (day === days[0]) render();
 });
 start();
 

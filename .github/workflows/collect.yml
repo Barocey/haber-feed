@@ -45,6 +45,12 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python3 -u digest.py
+      - name: Add the stories that came after the digest
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 -u latest.py
       - name: Save news
         run: |
           # One commit, replaced every hour, so the repository does not grow.
@@ -56,7 +62,9 @@ jobs:
           git commit -qm "News $(date -u +%FT%H:%MZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data
       - name: Build the page
-        run: cp -r data/days site/days
+        run: |
+          cp -r data/days site/days
+          [ ! -f data/latest.json ] || cp data/latest.json site/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

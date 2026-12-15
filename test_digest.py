@@ -7,6 +7,7 @@ from pathlib import Path
 
 import alert
 import digest
+import latest
 import notify
 from notify import broken_note, message
 
@@ -74,6 +75,7 @@ assert notify.pick({"cards": cards}) == cards[:1]
 
 # Gemini handles the first batch and then fails: nothing is lost, nothing from yesterday repeats.
 digest.BATCH = 2
+digest.label = lambda stories: {}  # the lite model is down: the old order stays
 answers = [[{**base, "stories": [1], "card": 0, "stale": True}, {**base, "stories": [2], "card": 0}]]
 digest.ask = lambda prompt: answers.pop() if answers else (_ for _ in ()).throw(RuntimeError("limit"))
 yesterday = {"to": (NOW - timedelta(days=1)).isoformat(timespec="seconds"), "cards": [digest.plain_card(story("old"))]}
@@ -82,6 +84,28 @@ made = digest.make_digest(NOW, [story("a"), story("old"), story("b"), story("c")
                           {"2026-12-12": yesterday}, status)
 assert [urls(c) for c in made["cards"]] == [["b"], ["c"], ["a"]]
 assert status["Gemini"]["error"] == "RuntimeError: limit"
+
+# Labelled stories go one region per batch, sorted by topic; unlabelled ones come last.
+labels = {"a": ("dunya", "Spor"), "b": ("kibris", "Spor"), "c": ("kibris", "Siyaset"), "d": ("dunya", "Siyaset")}
+assert [[s["link"] for s in b] for b in digest.by_region([story(x) for x in "abcde"], labels)] == [["c", "b"], ["d", "a"], ["e"]]
+
+# Only stories about Cyprus can be in the South, and one northern story keeps a card in the North.
+cards = []
+digest.apply([{**base, "stories": [1], "card": 0, "guney": True},
+              {**base, "stories": [2], "card": 0, "region": "kibris", "guney": True}], [story("a"), story("b")], cards)
+assert [c["guney"] for c in cards] == [False, True]
+digest.apply([{**base, "stories": [1], "card": 2, "region": "kibris", "guney": False}], [story("c")], cards)
+assert not cards[1]["guney"]
+
+# Late stories: each once, newest first, and a new morning digest starts the list again.
+morning = {"2026-12-13": {"to": (NOW - timedelta(hours=2)).isoformat(), "cards": [digest.plain_card(story("used"))]}}
+latest.ask = lambda prompt, schema, models: [{"n": 1, "title": "", "summary": "s", "region": "kibris", "topic": "Spor", "guney": True},
+                                             {"n": 1, "title": "x", "summary": "", "region": "dunya", "topic": "Spor", "guney": True},
+                                             {"n": 2, "title": "B", "summary": "", "region": "dunya", "topic": "Spor", "guney": True}]
+late = latest.update([story("n1"), story("used"), story("n2", 3)], morning, {"from": "old", "cards": [{"links": []}]})
+assert [(urls(c), c["title"], c["guney"]) for c in late["cards"]] == [(["n1"], "tn1", True), (["n2"], "B", False)]
+latest.ask = lambda prompt, schema, models: (_ for _ in ()).throw(AssertionError("asked for nothing"))
+assert latest.update([story("n1"), story("used")], morning, late) is late
 
 # A busy Gemini is asked again, until the time is up.
 digest.time.sleep = lambda seconds: None
