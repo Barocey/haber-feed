@@ -61,7 +61,14 @@ article p { margin: 5px 0 0; }
 article:first-of-type h2 { font-size: 31px; font-weight: 700; line-height: 1.12; letter-spacing: -.01em; }
 article:first-of-type p { margin-top: 10px; }
 h2.topic { font-size: 28px; line-height: 1.1; margin: 42px 0 8px; color: var(--accent); }
-h2.first { margin-top: 12px; }
+/* Late stories sit in their own box, so the morning paper below still starts near the top. */
+.late { margin: 0 0 8px; padding: 14px 16px 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.late + h2.topic { margin-top: 24px; }
+.late h2 { font-size: 22px; color: var(--accent); }
+.late .story[open] { background: var(--bg); }
+.late .more > summary { padding: 6px 0 8px; color: var(--accent); font-weight: 600; cursor: pointer; list-style: none; }
+.late .more > summary::-webkit-details-marker { display: none; }
+.late .more[open] > summary { display: none; }
 .story { margin: 0 -10px; border-radius: 14px; }
 .story summary { display: flex; gap: 14px; padding: 13px 10px; font-size: 20px; line-height: 1.3; font-weight: 500; cursor: pointer; list-style: none; text-wrap: pretty; overflow-wrap: anywhere; }
 .story summary::-webkit-details-marker { display: none; }
@@ -269,6 +276,18 @@ function row(item) {
   return node;
 }
 
+// The three newest are shown, the rest open with one tap.
+function lateBox(cards) {
+  const box = el("section", "", "late");
+  box.append(el("h2", "Son gelenler"), ...cards.slice(0, 3).map(row));
+  if (cards.length > 3) {
+    const more = el("details", "", "more");
+    more.append(el("summary", `${cards.length - 3} haber daha`), ...cards.slice(3).map(row));
+    box.append(more);
+  }
+  return box;
+}
+
 function render() {
   document.documentElement.dataset.region = region;
   for (const sky of document.querySelectorAll("[data-sky]")) sky.toggleAttribute("hidden", sky.dataset.sky !== region);
@@ -291,7 +310,7 @@ function render() {
   // Stories after the morning digest, newest first, only on the latest day. The morning paper below keeps its order.
   const late = day === days[0] && latest?.from === digest.to ? latest.cards.filter(c => c.region === region && !hidden.has(c.topic)) : [];
   $("feed").replaceChildren(
-    ...(late.length ? [el("h2", "Son gelenler", "topic first"), ...late.map(row), el("h2", "Sabahın haberleri", "topic")] : []),
+    ...(late.length ? [lateBox(late), el("h2", "Sabahın haberleri", "topic")] : []),
     ...fresh.slice(0, 5).map(lead),
     ...TOPICS.flatMap(topic => {
       const group = fresh.slice(5).filter(c => c.topic === topic);

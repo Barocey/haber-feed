@@ -104,6 +104,12 @@ latest.ask = lambda prompt, schema, models: [{"n": 1, "title": "", "summary": "s
                                              {"n": 2, "title": "B", "summary": "", "region": "dunya", "topic": "Spor", "guney": True}]
 late = latest.update([story("n1"), story("used"), story("n2", 3)], morning, {"from": "old", "cards": [{"links": []}]})
 assert [(urls(c), c["title"], c["guney"]) for c in late["cards"]] == [(["n1"], "tn1", True), (["n2"], "B", False)]
+crash = {"title": "Lefkoşa-Gazimağusa Yolunda Kaza: 1 Ölü, 5 Yaralı", "region": "kibris"}
+assert latest.same_event(crash, {"title": "Lefkoşa-Gazimağusa yolundaki kazada 1 ölü, 5 yaralı", "region": "kibris"})
+assert not latest.same_event(crash, {**crash, "region": "dunya"})
+assert not latest.same_event(crash, {"title": "Lefkoşa'da yangın: 2 yaralı", "region": "kibris"})
+two = latest.merge([{**crash, "summary": "", "date": "1", "links": ["a"]}, {**crash, "summary": "s", "date": "2", "links": ["b"]}])
+assert [(c["links"], c["summary"], c["date"]) for c in two] == [(["a", "b"], "s", "2")]
 latest.ask = lambda prompt, schema, models: (_ for _ in ()).throw(AssertionError("asked for nothing"))
 assert latest.update([story("n1"), story("used")], morning, late) is late
 
