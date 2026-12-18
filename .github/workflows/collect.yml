@@ -41,7 +41,7 @@ jobs:
         id: digest
         # News must be saved even if this step breaks.
         continue-on-error: true
-        timeout-minutes: 45
+        timeout-minutes: 75
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python3 -u digest.py

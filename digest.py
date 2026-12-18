@@ -22,7 +22,7 @@ MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash"]
 # Only for short texts: it once put 130 unrelated stories on one card.
 LITE = "gemini-3.5-flash-lite"
 used_up = set()  # models that reached their daily limit during this run
-PATIENCE = 25 * 60  # seconds to keep asking a busy Gemini, so the message still makes 07:00
+PATIENCE = 55 * 60  # seconds to keep asking a busy Gemini, so the message still makes 07:00
 BATCH = 150
 # shortcut: 12 batches is 1800 stories a day, raise if the log shows more plain cards than that allows.
 BATCHES = 12
@@ -224,6 +224,8 @@ def make_digest(now, stories, days, status):
     deadline = time.monotonic() + PATIENCE
     try:
         for batch in by_region(waiting, label(waiting))[:BATCHES]:
+            if time.monotonic() > deadline:  # a slow Gemini must not run past the step's time limit
+                raise RuntimeError("Out of time, the rest stay plain")
             apply(ask_patiently(build_prompt(batch, cards, yesterday, now), deadline), batch, cards)
         entry["last_ok"] = now.isoformat(timespec="seconds")
     except (RuntimeError, KeyError, TypeError, AttributeError) as error:
